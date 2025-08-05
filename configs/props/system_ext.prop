@@ -3,3 +3,6 @@ ro.audio.ihaladaptervendorextension_enabled=true
 
 # Display
 sys.brightness.disable_gamma_conversion=true
+
+# Sltntc
+persist.sys.sltntc.enable=1

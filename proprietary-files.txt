@@ -2335,6 +2335,11 @@ vendor/etc/sensors/javalibs/odpmanagerlib-aar
 vendor/etc/sensors/sns_odp_config
 vendor/etc/sensors/sns_reg_config
 
+# Sltntc
+system_ext/bin/sltntc
+system_ext/etc/init/sltntc.rc
+vendor/etc/sltntc/sltntc.conf
+
 # SMC Invoke
 vendor/bin/hlosminkdaemon
 vendor/bin/hw/vendor.qti.hardware.minkipcbinder@1.0-service
