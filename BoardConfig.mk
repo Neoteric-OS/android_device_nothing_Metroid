@@ -157,6 +157,10 @@ DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += \
 DEVICE_MATRIX_FILE += $(DEVICE_PATH)/configs/vintf/compatibility_matrix.xml
 DEVICE_MANIFEST_FILE += $(DEVICE_PATH)/configs/vintf/manifest_tuna.xml
 
+ODM_MANIFEST_FILES += $(DEVICE_PATH)/configs/vintf/manifest_Metroid.xml
+ODM_MANIFEST_SKUS += JPN
+ODM_MANIFEST_JPN_FILES += $(DEVICE_PATH)/configs/vintf/manifest_JPN.xml
+
 # OTA
 TARGET_OTA_ASSERT_DEVICE := Metroid
 
