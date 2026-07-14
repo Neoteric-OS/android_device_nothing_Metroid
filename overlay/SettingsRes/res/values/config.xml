@@ -43,4 +43,7 @@
 
     <!-- The Enrollment Progress bar for UDFPS sensor in pixels -->
     <integer name="config_udfpsEnrollProgressBar" translatable="false">112</integer>
+
+    <!-- Whether to handle slot change events -->
+    <bool name="config_handle_sim_slot_change">true</bool>
 </resources>
