@@ -1,0 +1,11 @@
+//
+// SPDX-FileCopyrightText: The LineageOS Project
+// SPDX-License-Identifier: Apache-2.0
+//
+
+prebuilt_etc {
+    name: "privapp-permissions-google-euicc",
+    src: "privapp-permissions-google-euicc.xml",
+    sub_dir: "permissions",
+    product_specific: true,
+}
