@@ -1321,6 +1321,9 @@ vendor/etc/vintf/manifest/vendor.qti.hardware.embmssl.xml
 vendor/lib64/libembmsservice.so
 vendor/lib64/vendor.qti.hardware.embmsslaidl-V2-ndk.so
 
+# Euicc
+product/priv-app/EuiccGoogle/EuiccGoogle.apk;REQUIRED=privapp-permissions-google-euicc
+
 # EVA
 vendor/etc/eva/facedetection/bias.dat
 vendor/etc/eva/facedetection/weight.dat
