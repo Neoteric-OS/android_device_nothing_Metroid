@@ -1,0 +1,12 @@
+type nt_esim_app, domain, coredomain;
+app_domain(nt_esim_app)
+
+allow nt_esim_app {
+  activity_task_service
+  app_api_service
+  radio_service
+  system_api_service
+}:service_manager find;
+
+set_prop(nt_esim_app, radio_prop)
+get_prop(nt_esim_app, radio_prop)
