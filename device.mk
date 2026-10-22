@@ -428,6 +428,7 @@ PRODUCT_PACKAGES += \
     WifiResTarget_spf
 
 # Partitions
+PRODUCT_BUILD_PVMFW_IMAGE := true
 PRODUCT_USE_DYNAMIC_PARTITIONS := true
 PRODUCT_PACKAGES += \
     vendor_bt_firmware_mountpoint \
