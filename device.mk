@@ -404,6 +404,10 @@ PRODUCT_PACKAGES += \
 PRODUCT_COPY_FILES += \
     vendor/qcom/opensource/power/config/sun/powerhint.xml:$(TARGET_COPY_OUT_VENDOR)/etc/powerhint.xml
 
+# PowerShare
+PRODUCT_PACKAGES += \
+    vendor.lineage.powershare-service
+
 # QSPA
 PRODUCT_PACKAGES += \
     vendor.qti.qspa-service

@@ -88,6 +88,8 @@ BOARD_KERNEL_IMAGE_NAME := Image
 BOARD_RAMDISK_USE_LZ4 := true
 BOARD_USES_GENERIC_KERNEL_IMAGE := true
 
+TARGET_POWERSHARE_NODE := /sys/class/qcom-battery/wireless_boost_en
+
 TARGET_KERNEL_SOURCE := kernel/nothing/sm8735
 TARGET_KERNEL_CONFIG := \
     gki_defconfig \
