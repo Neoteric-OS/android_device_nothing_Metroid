@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Match the rounded surface used by SettingsLib preference cards. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/materialColorSurfaceBright" />
+    <corners android:radius="@dimen/settingslib_preference_corner_radius" />
+</shape>

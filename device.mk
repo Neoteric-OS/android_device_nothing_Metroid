@@ -204,6 +204,10 @@ PRODUCT_PACKAGES += \
     android.hardware.gatekeeper-V1-ndk.vendor \
     libgatekeeper.vendor
 
+# Glyph Matrix
+PRODUCT_PACKAGES += \
+    GlyphMatrixSettings
+
 # Graphics
 PRODUCT_PACKAGES += \
     android.hardware.graphics.allocator-V1-ndk.vendor \

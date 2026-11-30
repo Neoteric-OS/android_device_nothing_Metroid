@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+    <PreferenceCategory
+        android:key="category_essential_custom_icons"
+        android:title="@string/glyph_essential_notification_custom_icons_category">
+        <Preference
+            android:key="glyph_essential_notification_import_icon"
+            android:title="@string/glyph_essential_notification_import_icon_title"
+            android:summary="@string/glyph_essential_notification_import_icon_summary" />
+    </PreferenceCategory>
+    <PreferenceCategory
+        android:key="category_essential_app_icon_apps"
+        android:title="@string/glyph_essential_notification_app_icon_apps_category" />
+</PreferenceScreen>
