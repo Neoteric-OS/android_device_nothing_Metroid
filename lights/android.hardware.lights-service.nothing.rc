@@ -1,0 +1,8 @@
+on post-fs-data
+    mkdir /data/vendor/matrixleds 0771 root system
+
+service vendor.light-nothing /vendor/bin/hw/android.hardware.lights-service.nothing
+    class hal
+    user system
+    group system input wakelock everybody media_rw
+    shutdown critical
