@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copyright (C) 2026 Neoteric OS
+    SPDX-License-Identifier: Apache-2.0
+-->
+<PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <com.android.settingslib.widget.MainSwitchPreference
+        android:key="glyph_matrix_main_switch"
+        android:title="@string/use_glyph_matrix" />
+
+    <PreferenceCategory
+        android:key="category_preview">
+
+        <com.android.settingslib.widget.LayoutPreference
+            android:key="pref_glyph_preview"
+            android:layout="@layout/preference_glyph_preview"
+            android:selectable="false" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="category_brightness">
+
+        <com.android.settingslib.widget.SliderPreference
+            android:key="glyph_matrix_brightness"
+            android:title="@string/brightness_title"
+            android:summary="@string/brightness_summary"
+            app:showSeekBarValue="true"
+            app:updatesContinuously="true" />
+
+        <SwitchPreferenceCompat
+            android:key="glyph_auto_brightness_enabled"
+            android:title="@string/glyph_auto_brightness_title"
+            android:summary="@string/glyph_auto_brightness_summary"
+            android:defaultValue="true" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="category_toys"
+        android:title="@string/category_toys">
+
+        <SwitchPreferenceCompat
+            android:key="glyph_toys_enabled"
+            android:title="@string/glyph_toys_enabled_title"
+            android:summary="@string/glyph_toys_enabled_summary"
+            android:defaultValue="true" />
+
+        <com.nothing.thirdparty.ui.GlyphToysCarouselPreference
+            android:key="pref_glyph_toys_carousel"
+            android:layout="@layout/preference_glyph_toys_carousel"
+            android:selectable="false" />
+
+        <com.android.settingslib.widget.FooterPreference
+            android:key="pref_glyph_toys_reorder_info"
+            android:title="@string/glyph_toys_reorder_info"
+            android:selectable="false"
+            app:isPreferenceVisible="false" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="category_toys_timeout"
+        android:title="@string/category_toys_timeout">
+
+        <ListPreference
+            android:key="glyph_toys_timeout"
+            android:title="@string/timeout_title"
+            android:dialogTitle="@string/timeout_dialog_title"
+            android:entries="@array/glyph_toys_timeout_entries"
+            android:entryValues="@array/glyph_toys_timeout_values"
+            android:defaultValue="120"
+            app:useSimpleSummaryProvider="true" />
+
+        <Preference
+            android:key="glyph_always_on_toy"
+            android:title="@string/always_on_toy_title"
+            android:summary="@string/always_on_toy_summary_none"
+            android:persistent="false" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/glyph_notifications_category">
+        <com.android.settingslib.PrimarySwitchPreference
+            android:key="glyph_notification_animations_enabled"
+            android:title="@string/glyph_notification_animations_title"
+            android:summary="@string/glyph_notification_animations_summary" />
+        <SwitchPreferenceCompat
+            android:key="glyph_progress_enabled"
+            android:title="@string/glyph_progress_title"
+            android:summary="@string/glyph_progress_summary"
+            android:defaultValue="true" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/essential_notifications_category">
+        <com.android.settingslib.PrimarySwitchPreference
+            android:key="glyph_essential_notifications_enabled"
+            android:title="@string/essential_notifications_title"
+            android:summary="@string/essential_notifications_summary" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="category_calls"
+        android:title="@string/glyph_calls_category">
+        <SwitchPreferenceCompat
+            android:key="glyph_call_animations_enabled"
+            android:title="@string/glyph_calls_title"
+            android:summary="@string/glyph_calls_summary"
+            android:defaultValue="true" />
+        <Preference
+            android:key="glyph_call_import"
+            android:title="@string/glyph_call_import_title"
+            android:summary="@string/glyph_call_import_prompt" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="category_features"
+        android:title="@string/category_features">
+
+        <SwitchPreferenceCompat
+            android:key="glyph_timer_enabled"
+            android:title="@string/glyph_timer_title"
+            android:summary="@string/glyph_timer_summary"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="glyph_charging_enabled"
+            android:title="@string/glyph_charging_title"
+            android:summary="@string/glyph_charging_summary"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="glyph_powershare_enabled"
+            android:title="@string/glyph_powershare_title"
+            android:summary="@string/glyph_powershare_summary"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="glyph_volume_indicator_enabled"
+            android:title="@string/glyph_volume_title"
+            android:summary="@string/glyph_volume_summary"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="glyph_music_visualizer_enabled"
+            android:title="@string/glyph_music_title"
+            android:summary="@string/glyph_music_summary"
+            android:defaultValue="false" />
+
+        <SwitchPreferenceCompat
+            android:key="glyph_recording_led_enabled"
+            android:title="@string/glyph_recording_led_title"
+            android:summary="@string/glyph_recording_led_summary"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="glyph_flip_to_glyph"
+            android:title="@string/flip_to_glyph_title"
+            android:summary="@string/flip_to_glyph_desc"
+            android:defaultValue="false" />
+
+        <SwitchPreferenceCompat
+            android:key="glyph_bedtime_schedule"
+            android:title="@string/bedtime_schedule_title"
+            android:summary="@string/bedtime_schedule_desc"
+            android:defaultValue="false" />
+
+    </PreferenceCategory>
+
+</PreferenceScreen>

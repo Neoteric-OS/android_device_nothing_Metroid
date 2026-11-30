@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copyright (C) 2026 Neoteric OS
+    SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- Our notification icons -->
+    <string-array name="glyph_notification_icon_entries">
+        <item>App notification icon</item>
+        <item>Bell</item>
+        <item>Message</item>
+        <item>Dot</item>
+    </string-array>
+    <string-array name="glyph_notification_icon_values">
+        <item>app</item>
+        <item>bell</item>
+        <item>message</item>
+        <item>dot</item>
+    </string-array>
+
+    <!-- Toys timeout -->
+    <string-array name="glyph_toys_timeout_entries">
+        <item>@string/timeout_15s</item>
+        <item>@string/timeout_30s</item>
+        <item>@string/timeout_1m</item>
+        <item>@string/timeout_2m</item>
+        <item>@string/timeout_5m</item>
+        <item>@string/timeout_10m</item>
+    </string-array>
+
+    <string-array name="glyph_toys_timeout_values" translatable="false">
+        <item>15</item>
+        <item>30</item>
+        <item>60</item>
+        <item>120</item>
+        <item>300</item>
+        <item>600</item>
+    </string-array>
+
+    <!-- Auto brightness configuration for Glyph Matrix -->
+    <!-- Lux thresholds for auto-brightness levels -->
+    <integer-array name="glyph_auto_brightness_levels" translatable="false">
+        <item>0</item>
+        <item>101</item>
+        <item>1001</item>
+        <item>2501</item>
+    </integer-array>
+    <!-- Brightness values corresponding to lux levels (hardware scale 0-4095) -->
+    <integer-array name="glyph_auto_brightness_values" translatable="false">
+        <item>200</item>
+        <item>900</item>
+        <item>2000</item>
+        <item>4095</item>
+    </integer-array>
+</resources>

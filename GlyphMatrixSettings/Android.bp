@@ -1,0 +1,67 @@
+//
+// Copyright (C) 2026 Neoteric OS
+// SPDX-License-Identifier: Apache-2.0
+//
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+android_app {
+    name: "GlyphMatrixSettings",
+    defaults: ["SettingsLibDefaults"],
+
+    srcs: [
+        "src/**/*.java",
+        "src/**/*.aidl",
+    ],
+    resource_dirs: ["res"],
+
+    certificate: "platform",
+    platform_apis: true,
+    privileged: true,
+    system_ext_specific: true,
+
+    static_libs: [
+        "SettingsLibCollapsingToolbarBaseActivity",
+        "SettingsLibMainSwitchPreference",
+        "SettingsLibTopIntroPreference",
+        "SettingsLibSettingsTheme",
+        "SettingsLibSliderPreference",
+        "SettingsLibLayoutPreference",
+        "SettingsLibSelectorWithWidgetPreference",
+        "SettingsLibFooterPreference",
+        "androidx.preference_preference",
+        "androidx.appcompat_appcompat",
+        "androidx.core_core",
+        "androidx.recyclerview_recyclerview",
+        "androidx.coordinatorlayout_coordinatorlayout",
+        "com.google.android.material_material",
+        "vendor.hardware.light-V1-java",
+    ],
+
+    required: [
+        "privapp-permissions-glyphmatrix.xml",
+        "default-permissions-glyphmatrix.xml",
+    ],
+
+    optimize: {
+        enabled: false,
+    },
+}
+
+prebuilt_etc {
+    name: "default-permissions-glyphmatrix.xml",
+    sub_dir: "default-permissions",
+    src: "default-permissions-glyphmatrix.xml",
+    filename_from_src: true,
+    system_ext_specific: true,
+}
+
+prebuilt_etc {
+    name: "privapp-permissions-glyphmatrix.xml",
+    sub_dir: "permissions",
+    src: "privapp-permissions-glyphmatrix.xml",
+    filename_from_src: true,
+    system_ext_specific: true,
+}

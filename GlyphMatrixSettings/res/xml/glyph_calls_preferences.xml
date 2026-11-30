@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+    <PreferenceCategory android:key="category_preview">
+        <com.android.settingslib.widget.LayoutPreference
+            android:key="pref_glyph_preview"
+            android:layout="@layout/preference_glyph_preview"
+            android:selectable="false" />
+    </PreferenceCategory>
+    <PreferenceCategory
+        android:key="category_calls"
+        android:title="@string/glyph_call_style_title" />
+</PreferenceScreen>

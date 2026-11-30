@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copyright (C) 2026 Neoteric OS
+    SPDX-License-Identifier: Apache-2.0
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="20"
+    android:viewportHeight="20">
+    <!-- Material You Primary circle background -->
+    <path
+        android:fillColor="@color/materialColorPrimary"
+        android:strokeColor="@color/materialColorOnPrimary"
+        android:strokeWidth="0.5"
+        android:pathData="M10,10m-8.5,0a8.5,8.5 0 1,0 17,0a8.5,8.5 0 1,0 -17,0" />
+    <!-- Material You OnPrimary Plus Sign -->
+    <path
+        android:fillColor="@color/materialColorOnPrimary"
+        android:pathData="M9.25,5.5h1.5v3.75h3.75v1.5h-3.75v3.75h-1.5v-3.75h-3.75v-1.5h3.75z" />
+</vector>

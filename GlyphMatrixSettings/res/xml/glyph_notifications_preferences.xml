@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+    <com.android.settingslib.widget.TopIntroPreference
+        android:key="glyph_notifications_intro"
+        android:title="@string/glyph_notification_animations_summary"
+        android:selectable="false"
+        android:persistent="false" />
+    <PreferenceCategory android:key="category_preview">
+        <com.android.settingslib.widget.LayoutPreference
+            android:key="pref_glyph_preview"
+            android:layout="@layout/preference_glyph_preview"
+            android:selectable="false" />
+    </PreferenceCategory>
+    <com.android.settingslib.widget.MainSwitchPreference
+        android:key="glyph_notification_animations_enabled"
+        android:title="@string/glyph_notification_animations_title"
+        android:defaultValue="true" />
+    <Preference
+        android:key="glyph_notification_animation_apps"
+        android:title="@string/glyph_notification_apps_title"
+        android:summary="@string/glyph_notification_apps_summary" />
+</PreferenceScreen>
