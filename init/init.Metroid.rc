@@ -27,6 +27,28 @@ on boot
     chown system system /proc/touchpanel/gesture_mode
     write /proc/touchpanel/gesture_mode 1
 
+    # Glyph Matrix LEDs
+    chown system system /dev/matrix_leds
+    chmod 0664 /dev/matrix_leds
+    chown system system /sys/class/leds/matrix-leds/firmware_version
+    chmod 0664 /sys/class/leds/matrix-leds/firmware_version
+    chown system system /sys/class/leds/matrix-leds/frame_brightness
+    chmod 0664 /sys/class/leds/matrix-leds/frame_brightness
+    chown system system /sys/class/leds/matrix-leds/breathing
+    chmod 0664 /sys/class/leds/matrix-leds/breathing
+    chown system system /sys/class/leds/matrix-leds/trans_info
+    chmod 0664 /sys/class/leds/matrix-leds/trans_info
+    chown system system /sys/class/leds/matrix-leds/all_brightness
+    chmod 0664 /sys/class/leds/matrix-leds/all_brightness
+    chown system system /sys/class/leds/matrix-leds/led_chip_id
+    chmod 0440 /sys/class/leds/matrix-leds/led_chip_id
+    chown system system /sys/class/leds/matrix-leds/led_power_on
+    chmod 0664 /sys/class/leds/matrix-leds/led_power_on
+    chown system system /sys/class/leds/matrix-leds/single_brightness
+    chmod 0664 /sys/class/leds/matrix-leds/single_brightness
+    chown system system /sys/class/leds/matrix-leds/light_id_info
+    chmod 0664 /sys/class/leds/matrix-leds/light_id_info
+
 # Migrate tasks again in case kernel threads are created during boot
 on property:sys.boot_completed=1
     chown system system /sys/class/qcom-battery/wireless_boost_en

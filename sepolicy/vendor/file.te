@@ -6,3 +6,7 @@ type vendor_sysfs_panel_state, fs_type, sysfs_type;
 
 # Camera
 type sysfs_torch, sysfs_type, fs_type;
+
+# Glyph Matrix
+type vendor_leds_file, file_type, data_file_type;
+

@@ -1,2 +1,6 @@
 # Fingerprint
 type fingerprint_device, dev_type;
+
+# Glyph Matrix
+type led_device, dev_type;
+

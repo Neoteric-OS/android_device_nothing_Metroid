@@ -7,3 +7,10 @@
 
 # Vibrator
 /vendor/bin/hw/android\.hardware\.vibrator-service\.nothing        u:object_r:hal_vibrator_default_exec:s0
+
+# Glyph Matrix & Lights HAL
+/sys/devices/platform/soc/8c0000.qcom,qupv3_2_geni_se/888000.spi/spi_master/spi10/spi10.0/leds/matrix-leds(/.*)? u:object_r:sysfs_leds:s0
+/dev/matrix_leds                                                   u:object_r:led_device:s0
+/data/vendor/matrixleds(/.*)?                                      u:object_r:vendor_leds_file:s0
+/vendor/bin/hw/android\.hardware\.lights-service\.nothing          u:object_r:hal_light_default_exec:s0
+

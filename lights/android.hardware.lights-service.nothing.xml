@@ -1,0 +1,12 @@
+<manifest version="8.0" type="device">
+    <hal format="aidl">
+        <name>android.hardware.light</name>
+        <version>2</version>
+        <fqname>ILights/default</fqname>
+    </hal>
+    <hal format="aidl">
+        <name>vendor.hardware.light</name>
+        <version>1</version>
+        <fqname>ILightsExtension/default</fqname>
+    </hal>
+</manifest>
