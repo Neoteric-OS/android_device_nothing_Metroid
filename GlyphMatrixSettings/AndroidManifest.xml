@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copyright (C) 2026 Neoteric OS
+    SPDX-License-Identifier: Apache-2.0
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.nothing.thirdparty"
+    android:sharedUserId="android.uid.system">
+
+    <!-- Signature/Privileged Permission for Glyph Service access -->
+    <permission
+        android:name="com.nothing.ketchum.permission.ENABLE"
+        android:protectionLevel="normal"
+        android:label="@string/permission_ketchum_enable_label"
+        android:description="@string/permission_ketchum_enable_desc" />
+
+    <uses-permission android:name="com.nothing.ketchum.permission.ENABLE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.STATUS_BAR_SERVICE" />
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.DIAGNOSTIC" />
+    <uses-permission android:name="android.permission.INJECT_EVENTS" />
+    <uses-permission android:name="android.permission.RETRIEVE_WINDOW_CONTENT" />
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_ROUTING" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.SYSTEM_CAMERA" />
+    <uses-permission android:name="android.permission.CAMERA_OPEN_CLOSE_LISTENER" />
+    <uses-permission android:name="android.permission.CONTROL_DEVICE_LIGHTS" />
+    <uses-permission android:name="android.permission.WATCH_APPOPS" />
+    <uses-permission android:name="android.permission.GET_APP_OPS_STATS" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@drawable/ic_glyph_matrix"
+        android:theme="@style/Theme.SettingsBase.Expressive"
+        android:persistent="true"
+        android:supportsRtl="true">
+
+        <!-- Main Settings Activity -->
+        <activity
+            android:name=".GlyphMatrixSettingsActivity"
+            android:label="@string/app_name"
+            android:exported="true"
+            android:theme="@style/Theme.SubSettingsBase.Expressive"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.settings.ACTION_GLYPHS_SETTINGS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.nothing.settings.GLYPH_MATRIX" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.android.settings.action.IA_SETTINGS" />
+            </intent-filter>
+            <meta-data
+                android:name="com.android.settings.category"
+                android:value="com.android.settings.category.ia.system" />
+            <meta-data
+                android:name="com.android.settings.icon"
+                android:resource="@drawable/ic_glyph_matrix_tile" />
+            <meta-data
+                android:name="com.android.settings.icon_tintable"
+                android:value="true" />
+            <meta-data
+                android:name="com.android.settings.summary"
+                android:value="@string/glyph_settings_summary" />
+             <meta-data
+                android:name="com.android.settings.order"
+                android:value="-255" />
+        </activity>
+
+        <activity
+            android:name=".CallsActivity"
+            android:exported="false"
+            android:label="@string/glyph_calls_category"
+            android:theme="@style/Theme.SubSettingsBase.Expressive" />
+
+        <activity
+            android:name=".NotificationsActivity"
+            android:exported="false"
+            android:label="@string/glyph_notification_title"
+            android:theme="@style/Theme.SubSettingsBase.Expressive" />
+
+        <activity
+            android:name=".EssentialNotificationActivity"
+            android:exported="false"
+            android:label="@string/essential_notification_title"
+            android:theme="@style/Theme.SubSettingsBase.Expressive" />
+
+        <!-- Toys Manager Activity Alias (official Developer Kit entry point) -->
+        <activity-alias
+            android:name="com.nothing.thirdparty.matrix.toys.manager.ToysManagerActivity"
+            android:targetActivity=".GlyphMatrixSettingsActivity"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="com.nothing.glyph.TOYS_MANAGER" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- ContentProvider for Third-Party Apps to query active toys & collection -->
+        <provider
+            android:name=".providers.GlyphToyProvider"
+            android:authorities="com.nothing.glyphtoyprovider"
+            android:exported="true" />
+
+        <!-- Source ports of the requested stock Metroid Glyph Matrix toys. -->
+        <service android:name=".services.toys.BatteryToyService" android:exported="false" android:label="@string/toy_battery">
+            <intent-filter><action android:name="com.nothing.glyph.TOY" /></intent-filter>
+            <meta-data android:name="com.nothing.glyph.toy.name" android:resource="@string/toy_battery" />
+            <meta-data android:name="com.nothing.glyph.toy.image" android:resource="@drawable/ic_toy_battery" />
+            <meta-data android:name="com.nothing.glyph.toy.summary" android:resource="@string/toy_battery_summary" />
+            <meta-data android:name="com.nothing.glyph.toy.aod_support" android:value="1" />
+        </service>
+        <service android:name=".services.toys.BottleToyService" android:exported="false" android:label="@string/toy_bottle">
+            <intent-filter><action android:name="com.nothing.glyph.TOY" /></intent-filter>
+            <meta-data android:name="com.nothing.glyph.toy.name" android:resource="@string/toy_bottle" />
+            <meta-data android:name="com.nothing.glyph.toy.image" android:resource="@drawable/ic_toy_bottle" />
+            <meta-data android:name="com.nothing.glyph.toy.summary" android:resource="@string/toy_bottle_summary" />
+            <meta-data android:name="com.nothing.glyph.toy.longpress" android:value="1" />
+        </service>
+        <service android:name=".services.toys.DigitalClockToyService" android:exported="false" android:label="@string/toy_clock">
+            <intent-filter><action android:name="com.nothing.glyph.TOY" /></intent-filter>
+            <meta-data android:name="com.nothing.glyph.toy.name" android:resource="@string/toy_clock" />
+            <meta-data android:name="com.nothing.glyph.toy.image" android:resource="@drawable/ic_toy_clock" />
+            <meta-data android:name="com.nothing.glyph.toy.summary" android:resource="@string/toy_clock_summary" />
+            <meta-data android:name="com.nothing.glyph.toy.aod_support" android:value="1" />
+        </service>
+        <service android:name=".services.toys.RPSToyService" android:exported="false" android:label="@string/toy_rps">
+            <intent-filter><action android:name="com.nothing.glyph.TOY" /></intent-filter>
+            <meta-data android:name="com.nothing.glyph.toy.name" android:resource="@string/toy_rps" />
+            <meta-data android:name="com.nothing.glyph.toy.image" android:resource="@drawable/ic_toy_rock" />
+            <meta-data android:name="com.nothing.glyph.toy.summary" android:resource="@string/toy_rps_summary" />
+            <meta-data android:name="com.nothing.glyph.toy.longpress" android:value="1" />
+        </service>
+        <service android:name=".services.toys.SolarClockToyService" android:exported="false" android:label="@string/toy_solar">
+            <intent-filter><action android:name="com.nothing.glyph.TOY" /></intent-filter>
+            <meta-data android:name="com.nothing.glyph.toy.name" android:resource="@string/toy_solar" />
+            <meta-data android:name="com.nothing.glyph.toy.image" android:resource="@drawable/ic_toy_solar" />
+            <meta-data android:name="com.nothing.glyph.toy.summary" android:resource="@string/toy_solar_summary" />
+            <meta-data android:name="com.nothing.glyph.toy.aod_support" android:value="1" />
+        </service>
+        <service android:name=".services.toys.MirrorToyService" android:exported="false" android:label="@string/toy_mirror">
+            <intent-filter><action android:name="com.nothing.glyph.TOY" /></intent-filter>
+            <meta-data android:name="com.nothing.glyph.toy.name" android:resource="@string/toy_mirror" />
+            <meta-data android:name="com.nothing.glyph.toy.image" android:resource="@drawable/ic_toy_mirror" />
+            <meta-data android:name="com.nothing.glyph.toy.summary" android:resource="@string/toy_mirror_summary" />
+            <meta-data android:name="com.nothing.glyph.toy.longpress" android:value="1" />
+        </service>
+        <service android:name=".services.toys.StopwatchToyService" android:exported="false" android:label="@string/toy_stopwatch">
+            <intent-filter><action android:name="com.nothing.glyph.TOY" /></intent-filter>
+            <meta-data android:name="com.nothing.glyph.toy.name" android:resource="@string/toy_stopwatch" />
+            <meta-data android:name="com.nothing.glyph.toy.image" android:resource="@drawable/ic_toy_stopwatch" />
+            <meta-data android:name="com.nothing.glyph.toy.summary" android:resource="@string/toy_stopwatch_summary" />
+            <meta-data android:name="com.nothing.glyph.toy.longpress" android:value="1" />
+        </service>
+
+        <service
+            android:name=".services.GlyphNotificationService"
+            android:exported="false"
+            android:label="@string/glyph_notification_category" />
+        <!-- Sub-services for Glyph experiences (modularized) -->
+        <service
+            android:name=".services.GlyphMusicVisualizerService"
+            android:exported="false" />
+        <service
+            android:name=".services.GlyphChargingService"
+            android:exported="false" />
+        <service
+            android:name=".services.GlyphPowerShareService"
+            android:exported="false" />
+        <service
+            android:name=".services.GlyphCallService"
+            android:exported="false" />
+        <service
+            android:name=".services.GlyphVolumeService"
+            android:exported="false" />
+        <service
+            android:name=".services.GlyphFlipService"
+            android:exported="false" />
+        <service
+            android:name=".services.GlyphAutoBrightnessService"
+            android:exported="false" />
+        <service
+            android:name=".services.GlyphRecordingLedService"
+            android:exported="false" />
+
+        <service
+            android:name=".GlyphService"
+            android:exported="true"
+            android:permission="com.nothing.ketchum.permission.ENABLE">
+            <intent-filter>
+                <action android:name="com.nothing.thirdparty.bind_glyphservice" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+
+        <service android:name=".tiles.GlyphMatrixTileService" android:exported="true"
+            android:icon="@drawable/ic_glyph_matrix_tile" android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".tiles.GlyphMusicVisualizerTileService" android:exported="true"
+            android:icon="@drawable/ic_glyph_music_tile" android:label="@string/glyph_music_title"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".tiles.GlyphTorchTileService" android:exported="true"
+            android:icon="@drawable/ic_glyph_torch_tile" android:label="@string/glyph_torch_title"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+
+        <!-- Boot Receiver for Auto-Launch / Restore State -->
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+    </application>
+
+</manifest>

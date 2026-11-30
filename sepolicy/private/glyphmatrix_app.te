@@ -1,0 +1,28 @@
+type glyph_app, domain;
+typeattribute glyph_app mlstrustedsubject;
+
+app_domain(glyph_app)
+hal_client_domain(glyph_app, hal_light)
+
+allow glyph_app system_app_data_file:dir create_dir_perms;
+allow glyph_app system_app_data_file:{
+  file
+  lnk_file
+} create_file_perms;
+
+allow glyph_app app_api_service:service_manager find;
+allow glyph_app {
+  activity_task_service
+  audioserver_service
+  batteryproperties_service
+  cameraserver_service
+  vendor_perf_service
+}:service_manager find;
+
+get_prop(glyph_app, system_prop)
+
+allow glyph_app sysfs_leds:dir r_dir_perms;
+allow glyph_app sysfs_leds:file rw_file_perms;
+
+allow glyph_app sysfs_powershare:dir r_dir_perms;
+allow glyph_app sysfs_powershare:file r_file_perms;

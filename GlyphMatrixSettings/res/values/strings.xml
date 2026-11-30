@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copyright (C) 2026 Neoteric OS
+    SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- App -->
+    <string name="app_name">Glyph Matrix</string>
+
+    <!-- Main Switch -->
+    <string name="use_glyph_matrix">Use Glyph Matrix</string>
+
+    <!-- Essential notification -->
+    <string name="use_essential_notification">Enable essential notifications</string>
+    <string name="essential_notification_title">Essential Notifications</string>
+    <string name="essential_notification_summary">Keep a Glyph indicator lit for active notifications from selected apps</string>
+    <string name="essential_notification_apps_title">Essential notification apps</string>
+    <string name="essential_notification_apps_summary">Choose which apps can keep the glyph indicator active</string>
+    <string name="essential_notification_no_apps">No apps selected</string>
+    <string name="glyph_essential_notification_icon_title">Essential notification icon</string>
+    <string name="glyph_essential_notification_icon_summary">Default icon for essential notifications; app-specific choices override it</string>
+    <string name="glyph_essential_notification_app_icons_title">App-specific icons</string>
+    <string name="glyph_essential_notification_app_icons_summary">Choose a different icon for each essential notification app</string>
+    <string name="glyph_essential_notification_app_icon_apps_category">Essential notification apps</string>
+    <string name="glyph_essential_notification_app_icon_current">Current icon: %1$s</string>
+    <string name="glyph_essential_notification_app_icon_dialog">Choose an icon for %1$s</string>
+    <string name="glyph_essential_notification_app_icons_none">Select essential notification apps first</string>
+    <string name="glyph_essential_notification_icon_default_option">Use default icon (%1$s)</string>
+    <string name="glyph_essential_notification_custom_icons_category">Custom icons</string>
+    <string name="glyph_essential_notification_import_icon_title">Import custom icon</string>
+    <string name="glyph_essential_notification_import_icon_summary">Import an image to use as an essential notification glyph icon</string>
+    <string name="glyph_essential_notification_import_icon_count">%1$d custom icons imported</string>
+    <string name="glyph_essential_notification_import_success">Custom notification icon imported</string>
+    <string name="glyph_essential_notification_import_failed">Could not import that image. Choose a valid image up to 8 MB.</string>
+    <string name="glyph_essential_notification_icon_deleted">Custom notification icon deleted</string>
+    <string name="glyph_essential_notification_icon_deleted_with_name">Custom notification icon "%1$s" deleted</string>
+    <string name="accessibility_delete_icon">Delete icon</string>
+    <plurals name="essential_notification_apps_selected">
+        <item quantity="one">%1$d app selected</item>
+        <item quantity="other">%1$d apps selected</item>
+    </plurals>
+    <plurals name="essential_notification_app_icons_selected">
+        <item quantity="one">%1$d app has a custom icon</item>
+        <item quantity="other">%1$d apps have custom icons</item>
+    </plurals>
+
+    <!-- Notifications -->
+    <string name="use_glyph_notification">Enable notification animations</string>
+    <string name="glyph_notification_category">Notifications</string>
+    <string name="glyph_notification_title">Notification animations</string>
+    <string name="glyph_notification_summary">Show a Glyph animation for incoming notifications</string>
+    <string name="glyph_notification_apps_title">Notification animation apps</string>
+    <string name="glyph_notification_apps_summary">Choose which apps can trigger notification animations</string>
+    <string name="glyph_notification_apps_all">All apps</string>
+    <string name="glyph_progress_title">Glyph Progress</string>
+    <string name="glyph_progress_summary">Show live notification progress on the Glyph Matrix</string>
+
+    <!-- Glyph Timer -->
+    <string name="glyph_timer_title">Glyph timer</string>
+    <string name="glyph_timer_summary">Show countdown progress from timer notifications as a filling hourglass</string>
+
+    <!-- Charging Meter -->
+    <string name="glyph_charging_title">Charging progress</string>
+    <string name="glyph_charging_summary">Show the current battery level while charging</string>
+
+    <!-- PowerShare -->
+    <string name="glyph_powershare_title">PowerShare progress</string>
+    <string name="glyph_powershare_summary">Show a Glyph animation while reverse wireless charging is active</string>
+
+    <!-- Volume Indicator -->
+    <string name="glyph_volume_title">Volume indicator</string>
+    <string name="glyph_volume_summary">Show the selected volume level briefly</string>
+
+    <!-- Music Visualizer -->
+    <string name="glyph_music_title">Music visualizer</string>
+    <string name="glyph_music_summary">Draw a live waveform from active audio</string>
+
+    <!-- Glyph Torch -->
+    <string name="glyph_torch_title">Glyph Torch</string>
+
+    <!-- Auto Brightness -->
+    <string name="glyph_auto_brightness_title">Automatic brightness</string>
+    <string name="glyph_auto_brightness_summary">Adjust Glyph Matrix brightness for ambient light</string>
+
+    <!-- Calls -->
+    <string name="glyph_calls_title">Call animations</string>
+    <string name="glyph_calls_summary">Run the selected animation while the phone is ringing</string>
+    <string name="glyph_calls_category">Calls</string>
+    <string name="glyph_call_style_title">Call animation</string>
+    <string name="glyph_call_sim_title">SIM %1$d — %2$s</string>
+
+    <!-- Glyph Custom Animation -->
+    <string name="glyph_import_animation_category">Import animation</string>
+    <string name="glyph_anim_import_title">Import Glyph animation</string>
+    <string name="glyph_anim_import_prompt">Choose a Glyph Composer .ogg file or an animated GIF.</string>
+    <string name="glyph_anim_import_failed">Could not read this Glyph animation file</string>
+    <string name="glyph_anim_import_success">Glyph animation imported</string>
+    <string name="glyph_anim_import_not_matrix">This file does not contain a Glyph Matrix animation</string>
+    <string name="glyph_anim_import_deleted">Glyph animation deleted</string>
+    <string name="glyph_anim_import_deleted_with_name">Glyph animation "%1$s" deleted</string>
+
+    <!-- Glyph Preview -->
+    <string name="preview_display">Glyph Matrix Preview</string>
+
+    <!-- Brightness -->
+    <string name="brightness_title">Brightness</string>
+    <string name="brightness_summary">Adjust matrix light level</string>
+
+    <!-- Toys pref -->
+    <string name="category_toys">Glyph toys</string>
+    <string name="glyph_toys_enabled_title">Enable Glyph toys</string>
+    <string name="glyph_toys_enabled_summary">Use the rear touch button to display and cycle through active toys</string>
+    <string name="glyph_toys_section_desc">Select a toy to display on the Glyph matrix. Press the rear touch button to cycle through installed toys.</string>
+    <string name="glyph_toys_reorder_info">Touch and hold a toy icon, then drag left or right to change the order of Glyph toys.</string>
+    <string name="no_toys_installed">No Glyph Toys Installed</string>
+    <string name="no_toys_installed_desc">Compatible apps built with Nothing GlyphMatrix Developer Kit will automatically appear here.</string>
+
+    <!-- Toys -->
+    <string name="toy_battery">Battery</string>
+    <string name="toy_battery_summary">Display your device\'s battery level and charging status.</string>
+    <string name="toy_bottle">Spin the Bottle</string>
+    <string name="toy_bottle_summary">Spin the bottle to pick a random direction or person.</string>
+    <string name="toy_clock">Digital Clock</string>
+    <string name="toy_clock_summary">A clock inspired by retro 7 segment displays.</string>
+    <string name="toy_rps">Rock Paper Scissors</string>
+    <string name="toy_rps_summary">Play rock paper scissors against your device.</string>
+    <string name="toy_solar">Solar Clock</string>
+    <string name="toy_solar_summary">Track the sun\'s position in the sky.</string>
+    <string name="toy_mirror">Glyph Mirror</string>
+    <string name="toy_mirror_summary">A reflective Glyph Matrix pattern.</string>
+    <string name="toy_stopwatch">Stopwatch</string>
+    <string name="toy_stopwatch_summary">A simple stopwatch.\nLong Press: Start, stop and reset.</string>
+
+    <!-- Toys Timeout & Always On -->
+    <string name="category_toys_timeout">Glyph toys timeout</string>
+    <string name="timeout_title">Toys display timeout</string>
+    <string name="timeout_dialog_title">Toys display timeout</string>
+    <string name="timeout_30s">30 seconds</string>
+    <string name="timeout_5m">5 minutes</string>
+    <string name="timeout_2m">2 minutes</string>
+    <string name="timeout_1m">1 minute</string>
+    <string name="timeout_15s">15 seconds</string>
+    <string name="timeout_10m">10 minutes</string>
+    <string name="always_on_toy_title">Always on glyph toy</string>
+    <string name="always_on_toy_summary_none">None</string>
+    <string name="always_on_toy_dialog_title">Select Always on glyph toy</string>
+
+    <!-- Features & Behavior -->
+    <string name="category_features">Features &amp; Behavior</string>
+
+    <!-- Flip to glyph -->
+    <string name="flip_to_glyph_title">Flip to Glyph</string>
+    <string name="flip_to_glyph_desc">Silence notifications and activate rear glyph lighting when placed face down</string>
+
+    <!-- Bedtime Schedule -->
+    <string name="bedtime_schedule_title">Bedtime Schedule</string>
+    <string name="bedtime_schedule_desc">Automatically disable matrix animations during quiet hours</string>
+
+    <!-- Recording Red LED -->
+    <string name="glyph_recording_led_title">Recording indicator</string>
+    <string name="glyph_recording_led_summary">Blink the rear red LED while recording audio</string>
+
+    <!-- Permissions -->
+    <string name="permission_ketchum_enable_label">Control Glyph Matrix</string>
+    <string name="permission_ketchum_enable_desc">Allows third-party apps and toys to stream frames and render on the Glyph Matrix</string>
+
+    <!-- Light sensor to use for auto-brightness -->
+    <string name="glyph_light_sensor" translatable="false">qti.sensor.light_back</string>
+
+    <!-- Settings -->
+    <string name="glyph_settings_summary">Options for Glyph Matrix</string>
+</resources>
