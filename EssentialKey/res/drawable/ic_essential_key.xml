@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2024-2026 The LineageOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?android:attr/colorControlNormal">
+    <!-- Phone body with dedicated Essential Key button on the right edge -->
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M16,1H6C4.9,1 4,1.9 4,3v18c0,1.1 0.9,2 2,2h10c1.1,0 2,-0.9 2,-2V3C18,1.9 17.1,1 16,1zM16,19H6V5h10V19zM19,6.5h1v3h-1V6.5zM19,11.5h1.25c0.41,0 0.75,0.34 0.75,0.75v3.5c0,0.41 -0.34,0.75 -0.75,0.75H19V11.5z" />
+    <!-- Essential spark indicator -->
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M11,9.5l1.1,2.4l2.4,1.1l-2.4,1.1L11,16.5l-1.1,-2.4L7.5,13l2.4,-1.1L11,9.5z" />
+</vector>
