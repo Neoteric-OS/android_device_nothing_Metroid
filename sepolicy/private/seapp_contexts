@@ -1,2 +1,5 @@
 # Glyph Matrix Settings app
 user=system seinfo=platform isPrivApp=true name=com.nothing.thirdparty domain=glyph_app type=system_app_data_file levelFrom=all
+
+# EssentialKey
+user=system seinfo=platform isPrivApp=true name=org.lineageos.essentialkey domain=essential_key type=system_app_data_file levelFrom=all

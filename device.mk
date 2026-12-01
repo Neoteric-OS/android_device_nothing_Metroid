@@ -48,6 +48,10 @@ PRODUCT_PACKAGES += \
     checkpoint_gc \
     otapreopt_script
 
+# Essential Key
+PRODUCT_PACKAGES += \
+    EssentialKey
+
 # Audio
 PRODUCT_PACKAGES += \
     android.hardware.audio.common-V1-ndk \

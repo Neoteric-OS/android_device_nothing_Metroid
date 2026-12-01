@@ -1,0 +1,21 @@
+type essential_key, domain, coredomain;
+typeattribute essential_key mlstrustedsubject;
+
+app_domain(essential_key)
+
+allow essential_key system_app_data_file:dir create_dir_perms;
+allow essential_key system_app_data_file:{
+  file
+  lnk_file
+} create_file_perms;
+
+allow essential_key {
+  app_api_service
+  cameraserver_service
+  notification_service
+  power_service
+  system_api_service
+  vibrator_service
+}:service_manager find;
+
+get_prop(essential_key, system_prop)
