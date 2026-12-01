@@ -1,0 +1,20 @@
+-keep class org.lineageos.essentialkey.KeyHandler {
+    public <init>(android.content.Context);
+    public android.view.KeyEvent handleKeyEvent(android.view.KeyEvent);
+    *;
+}
+
+-keep interface com.android.internal.os.DeviceKeyHandler {
+    *;
+}
+
+-keep class * implements com.android.internal.os.DeviceKeyHandler {
+    *;
+}
+
+-keep class org.lineageos.essentialkey.SettingsActivity { *; }
+-keep class org.lineageos.essentialkey.SettingsFragment { *; }
+-keep class org.lineageos.essentialkey.AppPickerActivity { *; }
+-keep class org.lineageos.essentialkey.ConfigPanelSearchIndexablesProvider { *; }
+-keep class org.lineageos.essentialkey.EssentialKeyTileService { *; }
+-keep class org.lineageos.essentialkey.BootReceiver { *; }

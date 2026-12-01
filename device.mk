@@ -187,6 +187,10 @@ PRODUCT_PACKAGES += \
 # ELF
 PRODUCT_CHECK_PREBUILT_MAX_PAGE_SIZE := false
 
+# Essential Key
+PRODUCT_PACKAGES += \
+    EssentialKey
+
 # Fastbootd
 PRODUCT_PACKAGES += \
     fastbootd
