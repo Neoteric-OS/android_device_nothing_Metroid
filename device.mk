@@ -256,6 +256,9 @@ PRODUCT_PACKAGES += \
     android.hardware.health-V2-ndk.vendor \
     android.hardware.health-V3-ndk.vendor
 
+PRODUCT_PACKAGES += \
+    vendor.lineage.health-service.default
+
 # HWUI
 TARGET_USES_VULKAN := true
 

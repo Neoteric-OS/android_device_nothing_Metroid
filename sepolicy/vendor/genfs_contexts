@@ -11,6 +11,9 @@ genfscon sysfs /devices/platform/soc/ae00000.qcom,mdss_mdp/drm/card0/sde-conn-2-
 # Vibrator
 genfscon sysfs /devices/platform/soc/8c0000.qcom,qupv3_2_geni_se/89c000.i2c/i2c-15/15-005a/leds/vibrator_nt u:object_r:sysfs_vibrator:s0
 
+# Charging Control
+genfscon proc /charger/scenario_fcc u:object_r:vendor_proc_charger:s0
+
 # PowerShare
 genfscon sysfs /class/qcom-battery/wireless_boost_en u:object_r:sysfs_powershare:s0
 genfscon sysfs /class/qcom-battery/wls_reverse_status u:object_r:sysfs_powershare:s0
