@@ -1,0 +1,1 @@
+allow hal_lineage_health_default vendor_proc_charger:file rw_file_perms;
