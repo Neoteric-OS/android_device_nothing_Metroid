@@ -76,5 +76,11 @@
         "repository":   "android_vendor_qcom_opensource_dataipa",
         "target_path":  "hardware/qcom-caf/sm8750/dataipa",
         "revision":     "cnb"
+    },
+    {
+        "remote":       "lineage",
+        "repository":   "android_packages_apps_EuiccPolicy",
+        "target_path":  "packages/apps/EuiccPolicy",
+        "revision":     "lineage-24.0"
     }
 ]
