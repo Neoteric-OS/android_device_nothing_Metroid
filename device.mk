@@ -191,6 +191,10 @@ PRODUCT_PACKAGES += \
 # ELF
 PRODUCT_CHECK_PREBUILT_MAX_PAGE_SIZE := false
 
+# eUICC
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.hardware.telephony.euicc.xml:$(TARGET_COPY_OUT_ODM)/etc/permissions/android.hardware.telephony.euicc.xml
+
 # Fastbootd
 PRODUCT_PACKAGES += \
     fastbootd
