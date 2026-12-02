@@ -195,6 +195,11 @@ PRODUCT_PACKAGES += \
 PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.telephony.euicc.xml:$(TARGET_COPY_OUT_ODM)/etc/permissions/android.hardware.telephony.euicc.xml
 
+PRODUCT_PACKAGES += \
+    EuiccPolicy \
+    NothingEsimSwitcher \
+    privapp-permissions-google-euicc
+
 # Fastbootd
 PRODUCT_PACKAGES += \
     fastbootd
@@ -392,6 +397,7 @@ PRODUCT_COPY_FILES += \
 PRODUCT_PACKAGES += \
     ApertureRes \
     aptxalsOverlay \
+    EuiccRes \
     FrameworksRes \
     FrameworksResIND \
     SettingsRes \
