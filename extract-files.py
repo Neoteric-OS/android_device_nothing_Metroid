@@ -43,7 +43,6 @@ blob_fixups: blob_fixups_user_type = {
         'vendor/lib64/libcamxcoreutils.so',
         'vendor/lib64/libcamxods.so',
         'vendor/lib64/libsdmclient.so',
-        'vendor/lib64/soundfx/libquasar.so',
     ): blob_fixup()
         .replace_needed('libtinyxml2.so', 'libtinyxml2-v34.so'),
     'vendor/etc/audio/sku_tuna/resourcemanager_tuna_qrd.xml': blob_fixup()
@@ -104,6 +103,20 @@ blob_fixups: blob_fixups_user_type = {
                 b'\xbf\xc2\x01\xf8\xbf\x42\x04\xf8\xbf\x42'
                 b'\x07\xf8\x1f\x20\x03\xd5\x1f\x20\x03\xd5'
             ),
+        ),
+    'vendor/lib64/soundfx/libquasar.so': blob_fixup()
+        .replace_needed('libtinyxml2.so', 'libtinyxml2-v34.so')
+        .sig_replace(
+            '00 d0 80 52 f6 03 01 aa 01 10 80 52 f5 03 02 2a 98 5d 01 94',
+            '00 d0 80 52 f6 03 01 aa 01 10 80 52 f5 03 02 2a 3e 7e 00 94',
+        )
+        .sig_replace(
+            'c8 16 40 f9 a9 83 5f f8 1f 01 09 eb 80 f5 ff 54 b9 ff ff 17 ' + ' '.join(['00'] * 80),
+            'c8 16 40 f9 a9 83 5f f8 1f 01 09 eb 80 f5 ff 54 b9 ff ff 17 ' + ' '.join(['00'] * 28)
+            + ' 3f 23 03 d5 fd 7b bf a9 fd 03 00 91 57 df 00 94'
+            + ' c0 00 00 b4 e1 03 00 aa 02 d0 80 52 3f 7c 81 a8'
+            + ' 42 40 00 71 c1 ff ff 54 fd 7b c1 a8 bf 23 03 d5'
+            + ' c0 03 5f d6',
         ),
 }  # fmt: skip
 
