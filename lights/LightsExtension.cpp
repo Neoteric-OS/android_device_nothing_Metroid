@@ -478,9 +478,6 @@ void LightsExtension::notifyTouchCallbacks(int32_t keyCode, bool pressed) {
     std::vector<std::shared_ptr<IGlyphTouchCallback>> callbacks;
     {
         std::lock_guard<std::mutex> lock(mLock);
-        if (mToyMirrorActive) {
-            return;
-        }
         callbacks = mTouchCallbacks;
     }
 

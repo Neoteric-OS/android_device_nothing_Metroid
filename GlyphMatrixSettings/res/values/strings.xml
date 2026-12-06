@@ -126,8 +126,6 @@
     <string name="toy_rps_summary">Play rock paper scissors against your device.</string>
     <string name="toy_solar">Solar Clock</string>
     <string name="toy_solar_summary">Track the sun\'s position in the sky.</string>
-    <string name="toy_mirror">Glyph Mirror</string>
-    <string name="toy_mirror_summary">A reflective Glyph Matrix pattern.</string>
     <string name="toy_stopwatch">Stopwatch</string>
     <string name="toy_stopwatch_summary">A simple stopwatch.\nLong Press: Start, stop and reset.</string>
 

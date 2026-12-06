@@ -27,7 +27,7 @@ import com.nothing.thirdparty.manager.GlyphTouchButtonManager.ActiveToy;
  */
 final class GlyphToyBinder {
     private static final String TAG = "GlyphToyBinder";
-    private static final long THIRD_PARTY_REGISTER_WATCHDOG_MS = 250L;
+    private static final long THIRD_PARTY_REGISTER_WATCHDOG_MS = 600L;
     private static final long THIRD_PARTY_REBIND_DELAY_MS = 32L;
 
     private final Context mContext;
@@ -343,7 +343,7 @@ final class GlyphToyBinder {
 
         try {
             boolean bound = mContext.bindServiceAsUser(intent, mCurrentConnection,
-                    Context.BIND_AUTO_CREATE, Process.myUserHandle());
+                    Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT, Process.myUserHandle());
             if (!bound) {
                 Log.w(TAG, "Could not bind toy service " + component);
                 mCurrentConnection = null;

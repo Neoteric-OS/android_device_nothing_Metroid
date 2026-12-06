@@ -180,7 +180,6 @@ public final class Constants {
     public static final String DRAWABLE_IC_BATTERY_SKULL_0 = "ic_battery_skull_0";
     public static final String DRAWABLE_IC_BATTERY_SKULL_1 = "ic_battery_skull_1";
     public static final String DRAWABLE_IC_BATTERY_SKULL_2 = "ic_battery_skull_2";
-    public static final String DRAWABLE_IC_TOY_MIRROR = "ic_toy_mirror";
 
     /** Animation style names - GlyphCallService, CallsFragment */
     public static final String ANIM_STYLE_STOCK = "stock";

@@ -33,6 +33,8 @@ import java.util.Set;
 /** Glyph toy metadata is discovered from installed services; user state lives in Settings.Secure. */
 public class GlyphToyDatabaseHelper {
     private static final String ORDER_SEPARATOR = "|";
+    private static final ComponentName NTCAM_GLYPH_MIRROR = new ComponentName(
+            "com.nothing.camera", "com.nothing.camera.toy.GlyphMatrixCameraService");
 
     public static final String TABLE_GLYPH_TOY = Constants.TABLE_GLYPH_TOY;
     public static final String COL_ID = Constants.COL_ID;
@@ -114,11 +116,17 @@ public class GlyphToyDatabaseHelper {
         notifyChanged(GlyphToyProvider.CONTENT_URI_TOY);
     }
 
+    private boolean isDefaultActiveToy(String packageName, String serviceName) {
+        return mContext.getPackageName().equals(packageName)
+                || (packageName != null && serviceName != null
+                        && NTCAM_GLYPH_MIRROR.equals(new ComponentName(packageName, serviceName)));
+    }
+
     public synchronized boolean isToyActive(String packageName, String serviceName) {
         String value = Settings.Secure.getString(mContext.getContentResolver(),
                 activeSettingName(packageName, serviceName));
         if (value != null) return "1".equals(value) || Boolean.parseBoolean(value);
-        return mContext.getPackageName().equals(packageName);
+        return isDefaultActiveToy(packageName, serviceName);
     }
 
     public synchronized void setAodToyActive(String packageName, String serviceName, boolean active) {
@@ -175,7 +183,7 @@ public class GlyphToyDatabaseHelper {
             if (!order.contains(toy.flattenedComponent)) order.add(toy.flattenedComponent);
             String active = Settings.Secure.getString(mContext.getContentResolver(),
                     activeSettingName(toy.packageName, toy.serviceName));
-            if (active == null && mContext.getPackageName().equals(toy.packageName)) {
+            if (active == null && isDefaultActiveToy(toy.packageName, toy.serviceName)) {
                 Settings.Secure.putInt(mContext.getContentResolver(),
                         activeSettingName(toy.packageName, toy.serviceName), 1);
             }

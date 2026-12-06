@@ -30,9 +30,6 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_ROUTING" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.CAMERA" />
-    <uses-permission android:name="android.permission.SYSTEM_CAMERA" />
-    <uses-permission android:name="android.permission.CAMERA_OPEN_CLOSE_LISTENER" />
     <uses-permission android:name="android.permission.CONTROL_DEVICE_LIGHTS" />
     <uses-permission android:name="android.permission.WATCH_APPOPS" />
     <uses-permission android:name="android.permission.GET_APP_OPS_STATS" />
@@ -160,13 +157,6 @@
             <meta-data android:name="com.nothing.glyph.toy.image" android:resource="@drawable/ic_toy_solar" />
             <meta-data android:name="com.nothing.glyph.toy.summary" android:resource="@string/toy_solar_summary" />
             <meta-data android:name="com.nothing.glyph.toy.aod_support" android:value="1" />
-        </service>
-        <service android:name=".services.toys.MirrorToyService" android:exported="false" android:label="@string/toy_mirror">
-            <intent-filter><action android:name="com.nothing.glyph.TOY" /></intent-filter>
-            <meta-data android:name="com.nothing.glyph.toy.name" android:resource="@string/toy_mirror" />
-            <meta-data android:name="com.nothing.glyph.toy.image" android:resource="@drawable/ic_toy_mirror" />
-            <meta-data android:name="com.nothing.glyph.toy.summary" android:resource="@string/toy_mirror_summary" />
-            <meta-data android:name="com.nothing.glyph.toy.longpress" android:value="1" />
         </service>
         <service android:name=".services.toys.StopwatchToyService" android:exported="false" android:label="@string/toy_stopwatch">
             <intent-filter><action android:name="com.nothing.glyph.TOY" /></intent-filter>

@@ -26,6 +26,7 @@ import java.nio.charset.StandardCharsets;
 import vendor.hardware.light.HwExtLight;
 import vendor.hardware.light.IGlyphTouchCallback;
 import vendor.hardware.light.ILightsExtension;
+import vendor.hardware.light.ILightsExtensionStateListener;
 
 /**
  * Hardware abstraction layer for the Glyph Matrix LED array: manages the
@@ -42,14 +43,20 @@ public final class GlyphMatrixHardware {
         void onTouchKey(int keyCode, int action);
     }
 
+    public interface HalStateListener {
+        void onHalStateChanged(int state, int param);
+    }
+
     private final Context mContext;
     private final Handler mMainHandler;
     private final TouchKeyListener mTouchKeyListener;
+    private final HalStateListener mHalStateListener;
 
     private final Object mHalLock = new Object();
     private volatile ILightsExtension mLightsExtension;
     private IBinder mRegisteredTouchHalBinder;
     private IGlyphTouchCallback.Stub mTouchCallback;
+    private ILightsExtensionStateListener.Stub mStateListener;
     private volatile int mMatrixLightId = Constants.LIGHT_ID_MATRIX;
     private int mHalConnectRetries = 0;
     private boolean mHalRetryScheduled = false;
@@ -75,10 +82,11 @@ public final class GlyphMatrixHardware {
     private PowerManager.WakeLock mWakeLock;
 
     public GlyphMatrixHardware(Context context, Handler mainHandler,
-            TouchKeyListener touchKeyListener) {
+            TouchKeyListener touchKeyListener, HalStateListener halStateListener) {
         mContext = context.getApplicationContext();
         mMainHandler = mainHandler;
         mTouchKeyListener = touchKeyListener;
+        mHalStateListener = halStateListener;
     }
 
     public void start() {
@@ -91,10 +99,18 @@ public final class GlyphMatrixHardware {
         synchronized (mHalLock) {
             mMainHandler.removeCallbacks(mConnectHalRetryRunnable);
             mHalRetryScheduled = false;
-            if (mTouchCallback != null && mLightsExtension != null) {
-                try {
-                    mLightsExtension.unregisterTouchCallback(mTouchCallback);
-                } catch (RemoteException ignored) {
+            if (mLightsExtension != null) {
+                if (mTouchCallback != null) {
+                    try {
+                        mLightsExtension.unregisterTouchCallback(mTouchCallback);
+                    } catch (RemoteException ignored) {
+                    }
+                }
+                if (mStateListener != null) {
+                    try {
+                        mLightsExtension.unregisterStateListener(mStateListener);
+                    } catch (RemoteException ignored) {
+                    }
                 }
             }
             mRegisteredTouchHalBinder = null;
@@ -375,8 +391,29 @@ public final class GlyphMatrixHardware {
                 };
             }
             ext.registerTouchCallback(mTouchCallback);
+            if (mHalStateListener != null) {
+                if (mStateListener == null) {
+                    mStateListener = new ILightsExtensionStateListener.Stub() {
+                        @Override
+                        public void onStateChange(int state, int param) {
+                            mHalStateListener.onHalStateChanged(state, param);
+                        }
+
+                        @Override
+                        public String getInterfaceHash() {
+                            return ILightsExtensionStateListener.HASH;
+                        }
+
+                        @Override
+                        public int getInterfaceVersion() {
+                            return ILightsExtensionStateListener.VERSION;
+                        }
+                    };
+                }
+                ext.registerStateListener(mStateListener);
+            }
             mRegisteredTouchHalBinder = binder;
-            Log.i(TAG, "Registered HAL touch callback");
+            Log.i(TAG, "Registered HAL touch & state callbacks");
         } catch (RemoteException e) {
             Log.e(TAG, "Failed to register HAL touch callback", e);
         }

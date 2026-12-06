@@ -3,7 +3,6 @@
     <exception package="com.nothing.thirdparty">
         <permission name="android.permission.READ_PHONE_STATE" fixed="false" />
         <permission name="android.permission.RECORD_AUDIO" fixed="false" />
-        <permission name="android.permission.CAMERA" fixed="true" />
         <permission name="android.permission.ACCESS_COARSE_LOCATION" fixed="true" />
         <permission name="android.permission.ACCESS_FINE_LOCATION" fixed="true" />
     </exception>

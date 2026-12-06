@@ -81,7 +81,9 @@ public class GlyphTouchButtonManager {
                 new GlyphTouchInputProcessor.Listener() {
                     @Override
                     public boolean isEnabled() {
-                        return isGlyphToysEnabled();
+                        GlyphService service = GlyphService.getInstance();
+                        return isGlyphToysEnabled()
+                                && !(service != null && service.isExternalMirrorActive());
                     }
 
                     @Override

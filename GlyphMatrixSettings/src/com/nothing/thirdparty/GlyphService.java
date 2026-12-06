@@ -50,6 +50,9 @@ import com.nothing.thirdparty.services.GlyphVolumeService;
 public class GlyphService extends Service {
 
     private static final String TAG = "GlyphService";
+    private static final ComponentName NTCAM_GLYPH_MIRROR_COMPONENT =
+            new ComponentName("com.nothing.camera",
+                    "com.nothing.camera.toy.GlyphMatrixCameraService");
 
     /**
      * Built-in Glyph Matrix animations ordered by descending priority.
@@ -89,6 +92,8 @@ public class GlyphService extends Service {
     private volatile int mAutoBrightnessValue = -1;
     private volatile boolean mAutoBrightnessEnabled = false;
     private volatile boolean mFlipped = false;
+    private volatile boolean mBoundToyTimeoutSuppressed = false;
+    private volatile boolean mExternalMirrorActive = false;
 
     private static GlyphService sInstance;
 
@@ -143,6 +148,7 @@ public class GlyphService extends Service {
     public static void onToyStarted(int outgoingUid, boolean isAod) {
         GlyphService service = sInstance;
         if (service == null || service.mArbitrator == null) return;
+        service.mBoundToyTimeoutSuppressed = false;
         service.mArbitrator.onToyStarted(outgoingUid, isAod);
     }
 
@@ -153,6 +159,7 @@ public class GlyphService extends Service {
     public static void onToyStopped(int stoppedUid) {
         GlyphService service = sInstance;
         if (service == null || service.mArbitrator == null) return;
+        service.mBoundToyTimeoutSuppressed = false;
         service.mArbitrator.onToyStopped(stoppedUid);
     }
 
@@ -253,6 +260,15 @@ public class GlyphService extends Service {
                 && mTouchManager.getCurrentBoundUid() == callerUid;
     }
 
+    public boolean isExternalMirrorActive() {
+        return mExternalMirrorActive;
+    }
+
+    private boolean isCameraToyBound() {
+        return mTouchManager != null
+                && NTCAM_GLYPH_MIRROR_COMPONENT.equals(mTouchManager.getCurrentBoundComponent());
+    }
+
     public void connectHal() {
         if (mHardware != null) mHardware.connectHal();
     }
@@ -277,6 +293,9 @@ public class GlyphService extends Service {
 
     public void startToyTimeout() {
         mHandler.removeCallbacks(mTimeoutRunnable);
+        if (mBoundToyTimeoutSuppressed) {
+            return;
+        }
         updateSettings();
         if (isButtonToyActive() && mTimeoutDurationMs > 0) {
             Log.i(TAG, "Starting toy timeout: " + mTimeoutDurationMs + " ms");
@@ -332,6 +351,7 @@ public class GlyphService extends Service {
     }
 
     public void turnOffMatrix() {
+        mBoundToyTimeoutSuppressed = false;
         if (!isMatrixEnabled() && mTouchManager != null) {
             mTouchManager.clearPendingAodResume();
         }
@@ -626,7 +646,11 @@ public class GlyphService extends Service {
         @Override
         public void setGlyphMatrixTimeout(boolean timeout) throws RemoteException {
             Log.i(TAG, "setGlyphMatrixTimeout(" + timeout + ")");
-            if (isButtonToyActive()) return;
+            int callingUid = Binder.getCallingUid();
+            if (isButtonToyActive()) {
+                if (!isCallerBoundToy(callingUid)) return;
+                mBoundToyTimeoutSuppressed = !timeout;
+            }
             if (timeout) {
                 startToyTimeout();
             } else {
@@ -669,11 +693,26 @@ public class GlyphService extends Service {
         super.onCreate();
         sInstance = this;
 
-        mHardware = new GlyphMatrixHardware(this, mHandler, (keyCode, action) -> {
-            if (mTouchManager != null) {
-                mTouchManager.handleRawKeyEvent(keyCode, action);
-            }
-        });
+        mHardware = new GlyphMatrixHardware(this, mHandler,
+                (keyCode, action) -> {
+                    if (mTouchManager != null) {
+                        mTouchManager.handleRawKeyEvent(keyCode, action);
+                    }
+                },
+                (state, param) -> {
+                    if (state != 0) {
+                        if ((mHardware == null || !mHardware.isWritingHalFrame())
+                                && mArbitrator != null && !mArbitrator.hasRenderedFrame()
+                                && !isToyOutputActive() && !isCameraToyBound()) {
+                            mExternalMirrorActive = true;
+                        }
+                    } else {
+                        mExternalMirrorActive = false;
+                        if (mArbitrator != null && mArbitrator.hasRenderedFrame()) {
+                            mArbitrator.reRenderCurrentWinner();
+                        }
+                    }
+                });
         mHardware.start();
 
         mArbitrator = new GlyphDisplayArbitrator(mHandler, mHardware, mArbitratorHost);

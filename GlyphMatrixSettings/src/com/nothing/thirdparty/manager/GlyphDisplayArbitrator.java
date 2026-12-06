@@ -299,6 +299,21 @@ public final class GlyphDisplayArbitrator {
                     || getFrameSessionWinnerLocked() != null;
         }
     }
+
+    /**
+     * Re-submits the currently winning frame to the HAL (e.g. after an external
+     * HAL owner like {@code LIGHT_ID_TOY_MIRROR} releases exclusive ownership).
+     */
+    public void reRenderCurrentWinner() {
+        synchronized (mLock) {
+            if (!mHost.isMatrixEnabled() || mHardware.hasPendingWrite()) return;
+            MatrixFrameSession winner = getFrameSessionWinnerLocked();
+            if (winner == null || winner.frame == null) return;
+            mRenderedFrameSession = null;
+            renderFrameSessionWinnerLocked();
+        }
+    }
+
     public void onToyStarted(int outgoingUid, boolean isAod) {
         if (outgoingUid > 0 && outgoingUid != Process.myUid()) {
             mLastStoppedToyUid = outgoingUid;
