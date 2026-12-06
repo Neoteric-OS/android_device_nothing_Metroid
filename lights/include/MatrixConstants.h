@@ -21,6 +21,7 @@ namespace light {
 namespace MatrixConstants {
 
 // Light IDs
+constexpr int32_t LIGHT_ID_TOY_MIRROR = 120;
 constexpr int32_t LIGHT_ID_MATRIX = 121;
 constexpr int32_t LIGHT_ID_MATRIX_ALT = 115;
 constexpr int32_t LIGHT_ID_APP_MATRIX = 123;

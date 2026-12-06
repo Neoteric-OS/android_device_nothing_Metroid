@@ -68,6 +68,8 @@ class LightsExtension : public BnLightsExtension {
     std::vector<std::shared_ptr<ILightsExtensionStateListener>> mListeners;
     std::vector<std::shared_ptr<IGlyphTouchCallback>> mTouchCallbacks;
     StreamManager mStreamManager;
+    bool mToyMirrorActive = false;
+    std::vector<float> mMirrorPrevFrame;
 
     std::mutex mPowerThreadMutex;
     std::condition_variable mPowerThreadCv;

@@ -36,6 +36,7 @@ Lights::Lights() {
     mLights.push_back({.id = LIGHT_ID_GLYPH_EXTRA, .ordinal = 1, .type = static_cast<LightType>(8)});
     mLights.push_back({.id = LIGHT_ID_GLYPH_APP_MATRIX, .ordinal = 2, .type = static_cast<LightType>(8)});
     mLights.push_back({.id = LIGHT_ID_VIDEO, .ordinal = 3, .type = static_cast<LightType>(8)});
+    mLights.push_back({.id = LIGHT_ID_TOY_MIRROR, .ordinal = 4, .type = static_cast<LightType>(8)});
 }
 
 Lights::~Lights() {
@@ -102,6 +103,10 @@ void Lights::videoBlinkLoop() {
 ::ndk::ScopedAStatus Lights::setLightState(int32_t id, const HwLightState& state) {
     if (id == LIGHT_ID_VIDEO) {
         setVideoLightState(state.color != 0);
+        return ::ndk::ScopedAStatus::ok();
+    }
+
+    if (id == LIGHT_ID_TOY_MIRROR) {
         return ::ndk::ScopedAStatus::ok();
     }
 

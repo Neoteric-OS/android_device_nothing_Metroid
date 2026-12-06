@@ -79,6 +79,12 @@ public class GlyphRecordingLedService extends Service {
             "com.android.systemui"
     );
 
+    // Camera apps that directly drive LIGHT_ID_VIDEO (105) according to their own in-app
+    // recording indicator switch; always defer to them regardless of active camera AppOps.
+    private static final Set<String> SELF_MANAGED_LED_PACKAGES = Set.of(
+            "com.nothing.camera"
+    );
+
     private static final class ActiveOpEntry {
         final int uid;
         final String packageName;
@@ -423,6 +429,10 @@ public class GlyphRecordingLedService extends Service {
         }
     }
 
+    private boolean isSelfManagedLedPackage(@Nullable String packageName) {
+        return !TextUtils.isEmpty(packageName) && SELF_MANAGED_LED_PACKAGES.contains(packageName);
+    }
+
     private boolean isExcludedPackage(@Nullable String packageName) {
         if (TextUtils.isEmpty(packageName)) {
             return false;
@@ -469,6 +479,9 @@ public class GlyphRecordingLedService extends Service {
 
             boolean hasCameraOp = hasActiveOpForUid(mActiveCameraOps, uid);
             String pkg = resolveClientPackageName(config);
+            if (isSelfManagedLedPackage(pkg)) {
+                continue;
+            }
             if (isExcludedPackage(pkg) && !hasCameraOp) {
                 continue;
             }
@@ -489,7 +502,8 @@ public class GlyphRecordingLedService extends Service {
         // Fall back to active OPSTR_RECORD_AUDIO AppOps for apps whose capture path
         // (such as GCam via AAudio/MMAP/MediaCodec) does not expose an active AudioRecordingConfiguration.
         for (ActiveOpEntry entry : mActiveRecordAudioOps.values()) {
-            if (isExcludedPackage(entry.packageName)
+            if (isSelfManagedLedPackage(entry.packageName)
+                    || isExcludedPackage(entry.packageName)
                     || (uidsWithAudioConfig != null && uidsWithAudioConfig.contains(entry.uid))) {
                 continue;
             }

@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <dirent.h>
 #include <fcntl.h>
@@ -38,7 +39,112 @@ namespace {
 bool isMatrixLightId(int32_t id) {
     return id == ::aidl::android::hardware::light::MatrixConstants::LIGHT_ID_MATRIX ||
            id == ::aidl::android::hardware::light::MatrixConstants::LIGHT_ID_MATRIX_ALT ||
-           id == ::aidl::android::hardware::light::MatrixConstants::LIGHT_ID_APP_MATRIX;
+           id == ::aidl::android::hardware::light::MatrixConstants::LIGHT_ID_APP_MATRIX ||
+           id == ::aidl::android::hardware::light::MatrixConstants::LIGHT_ID_TOY_MIRROR;
+}
+
+int32_t decodePixelValue(int32_t rawVal) {
+    if ((static_cast<uint32_t>(rawVal) & MatrixConstants::ARGB_ALPHA_MASK) != 0) {
+        return std::max(0, ColorUtils::luminanceFromArgb(static_cast<uint32_t>(rawVal)));
+    }
+    return std::max(0, rawVal);
+}
+
+std::vector<int32_t> lightSmoothMirrorGrid25(const std::vector<int32_t>& grid625) {
+    constexpr int kSize = MatrixConstants::MATRIX_GRID_SIZE;
+    std::vector<int32_t> decoded(grid625.size());
+    for (size_t i = 0; i < grid625.size(); ++i) {
+        decoded[i] = decodePixelValue(grid625[i]);
+    }
+
+    // Light 4-neighbor cross filter (85% center, 15% orthogonal neighbors) to
+    // soften single-tap GL aliasing while keeping edges sharp.
+    std::vector<int32_t> out(grid625.size(), 0);
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            int32_t sum = decoded[y * kSize + x] * 23;
+            int32_t weightSum = 23;
+            if (x > 0) {
+                sum += decoded[y * kSize + (x - 1)];
+                weightSum += 1;
+            }
+            if (x + 1 < kSize) {
+                sum += decoded[y * kSize + (x + 1)];
+                weightSum += 1;
+            }
+            if (y > 0) {
+                sum += decoded[(y - 1) * kSize + x];
+                weightSum += 1;
+            }
+            if (y + 1 < kSize) {
+                sum += decoded[(y + 1) * kSize + x];
+                weightSum += 1;
+            }
+            out[y * kSize + x] = sum / weightSum;
+        }
+    }
+    return out;
+}
+
+void enhanceMirrorFrame(std::vector<int32_t>& frame, std::vector<float>& prevFrame) {
+    if (frame.empty()) {
+        return;
+    }
+
+    const size_t n = frame.size();
+    bool hasSignal = false;
+    for (int32_t& v : frame) {
+        v = decodePixelValue(v);
+        if (v > 0) {
+            hasSignal = true;
+        }
+    }
+    if (!hasSignal) {
+        prevFrame.clear();
+        return;
+    }
+
+    // Subtle temporal blend (86% current, 14% previous) to calm single-pixel
+    // shimmer without introducing visible motion lag.
+    constexpr float kTemporalAlpha = 0.86f;
+    if (prevFrame.size() != n) {
+        prevFrame.resize(n);
+        for (size_t i = 0; i < n; ++i) {
+            prevFrame[i] = static_cast<float>(frame[i]);
+        }
+    } else {
+        for (size_t i = 0; i < n; ++i) {
+            prevFrame[i] = kTemporalAlpha * static_cast<float>(frame[i]) +
+                           (1.0f - kTemporalAlpha) * prevFrame[i];
+        }
+    }
+
+    std::vector<float> sorted = prevFrame;
+    std::sort(sorted.begin(), sorted.end());
+    if (sorted.back() <= 0.0f) {
+        return;
+    }
+
+    // Match MirrorToyService's adaptive contrast & gamma (1.15). MirrorUINode
+    // already subtracts a hardcoded black point (100/255) and scales by 16
+    // (0..2480), so cap lo at 256 to preserve surviving shadows while still
+    // anchoring blacks in bright scenes.
+    const float p5 = sorted[(n * 5) / 100];
+    const float p98 = sorted[std::min(n - 1, (n * 98) / 100)];
+    const float lo = std::min(p5, 256.0f);
+    const float hi = std::max(lo + 640.0f, p98);
+    const float invRange = 1.0f / (hi - lo);
+
+    for (size_t i = 0; i < n; ++i) {
+        float v = prevFrame[i];
+        if (v <= lo) {
+            frame[i] = 0;
+        } else {
+            float norm = std::clamp((v - lo) * invRange, 0.0f, 1.0f);
+            frame[i] = static_cast<int32_t>(
+                    std::lround(std::pow(norm, 1.15f) * MatrixConstants::MAX_BRIGHTNESS_4095));
+        }
+    }
 }
 
 template <typename InterfaceT>
@@ -62,6 +168,7 @@ LightsExtension::LightsExtension() : mStreamManager() {
     mLights.push_back({.id = MatrixConstants::LIGHT_ID_MATRIX, .type = 8, .ordinal = 0});
     mLights.push_back({.id = MatrixConstants::LIGHT_ID_MATRIX_ALT, .type = 8, .ordinal = 1});
     mLights.push_back({.id = MatrixConstants::LIGHT_ID_APP_MATRIX, .type = 8, .ordinal = 2});
+    mLights.push_back({.id = MatrixConstants::LIGHT_ID_TOY_MIRROR, .type = 8, .ordinal = 3});
 
     mPowerOffThread = std::thread(&LightsExtension::powerOffThreadLoop, this);
 
@@ -182,7 +289,18 @@ bool LightsExtension::writeMatrixFrame(const std::vector<int32_t>& frame489, int
         return ::ndk::ScopedAStatus::ok();
     }
 
+    const bool isToyMirror = (id == MatrixConstants::LIGHT_ID_TOY_MIRROR);
+    if (!isToyMirror && mToyMirrorActive) {
+        // Hold exclusive matrix ownership while NTCamera's Glyph Mirror is active
+        // so GlyphMatrixSettings notifications, toys, or timeouts cannot interrupt it.
+        return ::ndk::ScopedAStatus::ok();
+    }
+
     if (!enable) {
+        if (isToyMirror) {
+            mToyMirrorActive = false;
+            mMirrorPrevFrame.clear();
+        }
         gMatrixFrameActive.store(false);
         if (mStreamManager.isStreaming()) {
             mStreamManager.setStreamMode(false, id);
@@ -201,23 +319,38 @@ bool LightsExtension::writeMatrixFrame(const std::vector<int32_t>& frame489, int
     mStreamManager.setStreamMode(true, id);
 
     // Normalize and convert frame
-    std::vector<int32_t> physicalFrame = FrameConverter::normalizeFrame(frame);
+    std::vector<int32_t> physicalFrame;
+    int32_t effectiveBrightness = brightness;
+    if (isToyMirror) {
+        if (frame.size() == static_cast<size_t>(MatrixConstants::MATRIX_TOTAL_CHANNELS)) {
+            physicalFrame = FrameConverter::gridToPhysical(lightSmoothMirrorGrid25(frame));
+        } else {
+            physicalFrame = FrameConverter::normalizeFrame(frame);
+        }
+        enhanceMirrorFrame(physicalFrame, mMirrorPrevFrame);
+        effectiveBrightness = MatrixConstants::MAX_BRIGHTNESS_4095;
+    } else {
+        physicalFrame = FrameConverter::normalizeFrame(frame);
+    }
 
     // Apply brightness scaling to each pixel
     std::vector<int32_t> scaledFrame;
     scaledFrame.reserve(physicalFrame.size());
 
     for (int32_t rawVal : physicalFrame) {
-        int32_t scaledVal = ColorUtils::applyBrightnessScaling(rawVal, brightness);
+        int32_t scaledVal = ColorUtils::applyBrightnessScaling(rawVal, effectiveBrightness);
         scaledFrame.push_back(scaledVal);
     }
 
-    if (!writeMatrixFrame(scaledFrame, brightness)) {
+    if (!writeMatrixFrame(scaledFrame, effectiveBrightness)) {
         gMatrixFrameActive.store(false);
         return ::ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_STATE);
     }
+    if (isToyMirror) {
+        mToyMirrorActive = true;
+    }
     gMatrixFrameActive.store(true);
-    notifyListeners(1, brightness);
+    notifyListeners(1, effectiveBrightness);
 
     return ::ndk::ScopedAStatus::ok();
 }
@@ -228,6 +361,9 @@ bool LightsExtension::writeMatrixFrame(const std::vector<int32_t>& frame489, int
     std::lock_guard<std::mutex> matrixLock((gMatrixControlMutex));
 
     if (isMatrixLightId(id)) {
+        if (id != MatrixConstants::LIGHT_ID_TOY_MIRROR && mToyMirrorActive) {
+            return ::ndk::ScopedAStatus::ok();
+        }
         if (state == 0 || brightness <= 0) {
             gMatrixFrameActive.store(false);
             mStreamManager.setStreamMode(false, id);
@@ -342,6 +478,9 @@ void LightsExtension::notifyTouchCallbacks(int32_t keyCode, bool pressed) {
     std::vector<std::shared_ptr<IGlyphTouchCallback>> callbacks;
     {
         std::lock_guard<std::mutex> lock(mLock);
+        if (mToyMirrorActive) {
+            return;
+        }
         callbacks = mTouchCallbacks;
     }
 

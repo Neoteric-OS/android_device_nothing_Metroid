@@ -46,6 +46,7 @@ class Lights : public BnLights {
     static constexpr int32_t LIGHT_ID_BLUETOOTH = 6;
     static constexpr int32_t LIGHT_ID_WIFI = 7;
     static constexpr int32_t LIGHT_ID_VIDEO = 105;
+    static constexpr int32_t LIGHT_ID_TOY_MIRROR = 120;
     static constexpr int32_t LIGHT_ID_MICRO_LED = 121;
     static constexpr int32_t LIGHT_ID_GLYPH_EXTRA = 115;
     static constexpr int32_t LIGHT_ID_GLYPH_APP_MATRIX = 123;
