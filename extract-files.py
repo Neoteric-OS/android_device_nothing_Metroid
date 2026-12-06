@@ -45,6 +45,9 @@ blob_fixups: blob_fixups_user_type = {
         'vendor/lib64/libsdmclient.so',
     ): blob_fixup()
         .replace_needed('libtinyxml2.so', 'libtinyxml2-v34.so'),
+    'vendor/etc/audio/audio_module_config_primary.xml': blob_fixup()
+        .regex_replace(r'[ \t]*<mixPort name="haptics_out"[^>]*>[\s\S]*?</mixPort>\r?\n', '')
+        .regex_replace(',haptics_out', ''),
     'vendor/etc/audio/sku_tuna/resourcemanager_tuna_qrd.xml': blob_fixup()
         .regex_replace('get_module_version="true"', 'get_module_version="false"')
         .regex_replace('<param concurrent_capture="false" />', '<param concurrent_capture="true" />'),
