@@ -13,3 +13,6 @@ type sysfs_torch, sysfs_type, fs_type;
 # Glyph Matrix
 type vendor_leds_file, file_type, data_file_type;
 
+# Nothing Features
+type ntf_file, file_type;
+

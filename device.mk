@@ -48,6 +48,9 @@ PRODUCT_PACKAGES += \
     checkpoint_gc \
     otapreopt_script
 
+# Always use scudo for memory allocator
+PRODUCT_USE_SCUDO := true
+
 # Audio
 PRODUCT_PACKAGES += \
     android.hardware.audio.common-V1-ndk \
@@ -402,6 +405,13 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.se.omapi.ese.xml:$(TARGET_COPY_OUT_ODM)/etc/permissions/sku_JPN/android.hardware.se.omapi.ese.xml \
     frameworks/native/data/etc/android.hardware.se.omapi.uicc.xml:$(TARGET_COPY_OUT_ODM)/etc/permissions/sku_JPN/android.hardware.se.omapi.uicc.xml
 
+# Nothing Frameworks
+PRODUCT_BOOT_JARS += \
+    nothing-fwk
+
+PRODUCT_PACKAGES += \
+    nothing-fwk
+
 # Overlays
 PRODUCT_PACKAGES += \
     ApertureRes \
@@ -524,7 +534,8 @@ PRODUCT_PACKAGES += \
     libaudioroute-v34 \
     libtinyxml2-v34 \
     libprocessgroup.vendor \
-    libaudioutils_shim
+    libaudioutils_shim \
+    libofflineproc_shim
 
 # Shipping API level
 BOARD_SHIPPING_API_LEVEL := 202404

@@ -1,4 +1,11 @@
 <compatibility-matrix version="2.0" type="framework">
+    <hal format="aidl" optional="true">
+        <name>com.nothing.camera.postproc</name>
+        <interface>
+            <name>IPostProcService</name>
+            <instance>default</instance>
+        </interface>
+    </hal>
     <hal format="aidl">
         <name>vendor.goodix.hardware.biometrics.fingerprint</name>
         <interface>
@@ -10,6 +17,13 @@
         <name>vendor.hardware.light</name>
         <interface>
             <name>ILightsExtension</name>
+            <instance>default</instance>
+        </interface>
+    </hal>
+    <hal format="aidl" optional="true">
+        <name>vendor.noth.hardware.camera</name>
+        <interface>
+            <name>INtCamService</name>
             <instance>default</instance>
         </interface>
     </hal>

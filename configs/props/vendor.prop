@@ -66,6 +66,7 @@ ro.bluetooth.a2dp_offload.supported=true
 ro.vendor.bluetooth.btconfigstore=false
 
 # Camera
+persist.sys.vib_internal=65
 ro.camera.disableHeicUltraHDR=true
 ro.camera.enableCamera1MaxZsl=1
 ro.camerax.extensions.enabled=true

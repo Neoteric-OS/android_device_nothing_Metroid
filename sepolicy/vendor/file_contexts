@@ -14,3 +14,38 @@
 /data/vendor/matrixleds(/.*)?                                      u:object_r:vendor_leds_file:s0
 /vendor/bin/hw/android\.hardware\.lights-service\.nothing          u:object_r:hal_light_default_exec:s0
 
+# Camera
+/dev/nt_cam_dev                                                    u:object_r:nt_cam_device:s0
+/vendor/bin/hw/vendor\.noth\.hardware\.camera-service              u:object_r:hal_camera_default_exec:s0
+/vendor/lib(64)?/libarcsoft_ai_moon\.so                            u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libarcsoft_aiscenedetection\.so                   u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libarcsoft_beautyshot\.so                         u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libarcsoft_dualcam_refocus_image\.so              u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libarcsoft_dualcam_refocus_preview\.so            u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libarcsoft_dualcam_refocus_video\.so              u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libarcsoft_hdr_detection\.so                      u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libarcsoft_high_dynamic_range\.so                 u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libarcsoft_lensstaindetection\.so                 u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libarcsoft_low_light_hdr\.so                      u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libarcsoft_mf_superresolution\.so                 u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libarcsoft_panorama\.so                           u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libarcsoft_portrait_distortion_correction\.so     u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libarcsoft_portrait_super_night_raw\.so           u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libarcsoft_qnnhtp\.so                             u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libarcsoft_scbokeh_video\.so                      u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libarcsoft_singlecam_bokeh\.so                    u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libarcsoft_super_night_raw\.so                    u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libarcsoft_superportrait\.so                      u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libarcsoft_watermark\.so                          u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libffavc\.so                                      u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libmorpho_RapidEffect\.so                         u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libmouth_mask_detection\.arcsoft\.so              u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libmpbase\.so                                     u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libnoteengine\.so                                 u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/librender_lib\.so                                 u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libstmobile_effect\.so                            u:object_r:same_process_hal_file:s0
+
+# Nothing Features
+/(vendor|system/vendor)/bin/ntf-service                            u:object_r:ntf_exec:s0
+/dev/ntfeature                                                     u:object_r:ntf_file:s0
+

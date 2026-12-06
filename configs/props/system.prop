@@ -1,4 +1,7 @@
 # Camera
+persist.vendor.camera.privapp.list=org.codeaurora.snapcam,com.nothing.camera
+ro.camera.notify_nfc=1
+ro.product.brand_device_name=Nothing Phone (3)
 vendor.camera.aux.packagelist=org.lineageos.aperture,org.codeaurora.snapcam,com.nothing.camera
 
 # Charger
@@ -8,3 +11,11 @@ ro.charger.enable_suspend=1
 media.aac_51_output_enabled=true
 media.settings.xml=/vendor/etc/media_profiles_vendor.xml
 ro.media.recorder-max-base-layer-fps=60
+
+# Nothing Features
+ro.build.nothing.feature.base=0x600800001004458438124a040106b4247b97ffL
+ro.build.nothing.feature.diff.device.Metroid=0x2240201afa7621a5c028d100ad44003d1842080L
+ro.build.nothing.feature.diff.product.MetroidEEA=0x8000000000000000000000L
+ro.build.nothing.feature.diff.product.MetroidIND=0x10000000000000000000000L
+ro.build.nothing.feature.diff.product.MetroidJPN=0x20000000000000000000000L
+ro.build.nothing.feature.diff.product.MetroidTUR=0x20000000000000000000000000L

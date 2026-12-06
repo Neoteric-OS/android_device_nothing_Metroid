@@ -118,6 +118,12 @@ blob_fixups: blob_fixups_user_type = {
             + ' 42 40 00 71 c1 ff ff 54 fd 7b c1 a8 bf 23 03 d5'
             + ' c0 03 5f d6',
         ),
+    'system_ext/lib64/libofflineproc_jni.so': blob_fixup()
+        .add_needed('libofflineproc_shim.so'),
+    'vendor/etc/init/vendor.noth.hardware.camera-service.rc': blob_fixup()
+        .regex_replace(r'\bNtCamAlgoCapacity\b', 'CameraServiceCapacity'),
+    'vendor/lib64/libntcamskia.so': blob_fixup()
+        .add_needed('libnativewindow.so'),
 }  # fmt: skip
 
 module = ExtractUtilsModule(

@@ -11,3 +11,15 @@ cc_library_static {
         "frameworks/av/services/camera/libcameraservice/common"
     ],
 }
+
+cc_library_shared {
+    name: "libofflineproc_shim",
+    srcs: ["offlineproc_shim.cpp"],
+    system_ext_specific: true,
+    compile_multilib: "64",
+    shared_libs: [
+        "libbinder",
+        "libutils",
+    ],
+    version_script: "exports.map",
+}

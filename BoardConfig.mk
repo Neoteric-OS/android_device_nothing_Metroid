@@ -46,6 +46,7 @@ BUILD_BROKEN_DUP_RULES := true
 
 # Camera
 TARGET_CAMERA_SERVICE_EXT_LIB := //$(DEVICE_PATH):libcameraservice_extension.Metroid
+TARGET_CAMERA_PACKAGE_NAME := com.nothing.device.package_name
 
 # Display
 TARGET_SCREEN_DENSITY := 480

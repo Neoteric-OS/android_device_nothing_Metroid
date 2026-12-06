@@ -1,0 +1,11 @@
+type ntf, domain;
+type ntf_exec, exec_type, vendor_file_type, file_type;
+
+init_daemon_domain(ntf)
+
+allow ntf device:dir create_dir_perms;
+allow ntf device:file create_file_perms;
+type_transition ntf device:file ntf_file;
+allow ntf ntf_file:file { create_file_perms relabelto };
+
+allow domain ntf_file:file r_file_perms;

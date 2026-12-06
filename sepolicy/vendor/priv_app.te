@@ -1,0 +1,5 @@
+hal_client_domain(priv_app, vendor_hal_noth_camera)
+hal_client_domain(priv_app_36, vendor_hal_noth_camera)
+hal_client_domain(priv_app_36, vendor_hal_dspmanager)
+hal_client_domain(priv_app_36, vendor_hal_perf)
+hal_client_domain(priv_app_36, vendor_hal_qspmhal)

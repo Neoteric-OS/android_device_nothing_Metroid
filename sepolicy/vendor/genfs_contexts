@@ -30,3 +30,14 @@ genfscon sysfs /devices/platform/soc/c42d000.qcom,spmi/spmi-0/0-01/c42d000.qcom,
 genfscon sysfs /devices/platform/soc/c42d000.qcom,spmi/spmi-0/0-01/c42d000.qcom,spmi:qcom,pmxr2230@1:qcom,flash_led@ee00/leds/led:torch_3/brightness          u:object_r:sysfs_torch:s0
 genfscon sysfs /devices/platform/soc/c42d000.qcom,spmi/spmi-0/0-01/c42d000.qcom,spmi:qcom,pmxr2230@1:qcom,flash_led@ee00/leds/led:torch_3/max_brightness      u:object_r:sysfs_torch:s0
 genfscon sysfs /devices/platform/soc/c42d000.qcom,spmi/spmi-0/0-01/c42d000.qcom,spmi:qcom,pmxr2230@1:qcom,flash_led@ee00/leds/led:switch_0/brightness         u:object_r:sysfs_torch:s0
+
+# Camera Reserve Pool
+genfscon proc /reserve_pool                        u:object_r:proc_meminfo:s0
+genfscon proc /reserve_pool/reserve_pool           u:object_r:proc_meminfo:s0
+genfscon proc /reserve_pool/inpool_pid_0           u:object_r:proc_meminfo:s0
+genfscon proc /reserve_pool/inpool_pid_1           u:object_r:proc_meminfo:s0
+genfscon proc /reserve_pool/inpool_pid_2           u:object_r:proc_meminfo:s0
+genfscon proc /reserve_pool/inpool_pid_3           u:object_r:proc_meminfo:s0
+genfscon proc /reserve_pool/reserve_pool_pages     u:object_r:proc_meminfo:s0
+genfscon proc /reserve_pool/reserve_pool_info      u:object_r:proc_meminfo:s0
+genfscon proc /reserve_pool/reserve_pool_cpu_set   u:object_r:proc_meminfo:s0

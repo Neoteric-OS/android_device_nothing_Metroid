@@ -1,0 +1,34 @@
+hal_server_domain(hal_camera_default, vendor_hal_noth_camera)
+
+binder_call(hal_camera_default, hal_camera_default)
+binder_call(hal_camera_default, cameraserver)
+binder_call(cameraserver, hal_camera_default)
+allow hal_camera_default priv_app:binder call;
+allow hal_camera_default priv_app_36:binder call;
+
+# Framework & Graphics HAL services
+allow hal_camera_default fwk_camera_service:service_manager find;
+allow hal_camera_default fwk_camera_hwservice:hwservice_manager find;
+allow hal_camera_default hidl_token_hwservice:hwservice_manager find;
+allow hal_camera_default hal_graphics_mapper_hwservice:hwservice_manager find;
+allow hal_camera_default hal_graphics_mapper_service:service_manager find;
+allow hal_camera_default hal_graphics_allocator_hwservice:hwservice_manager find;
+allow hal_camera_default hal_graphics_allocator_default:binder call;
+allow hal_camera_default hal_graphics_allocator_default:fd use;
+allow hal_camera_default hal_graphics_allocator_default_tmpfs:file { read write map };
+
+# Nothing camera devices, persist, and runtime files
+allow hal_camera_default mnt_vendor_file:dir r_dir_perms;
+allow hal_camera_default mnt_vendor_file:file r_file_perms;
+allow hal_camera_default nt_cam_device:chr_file { rw_file_perms create setattr };
+allow hal_camera_default kmsg_device:chr_file rw_file_perms;
+allow hal_camera_default vendor_data_file:dir create_dir_perms;
+allow hal_camera_default vendor_data_file:file create_file_perms;
+allow hal_camera_default proc_meminfo:dir r_dir_perms;
+allow hal_camera_default proc_meminfo:file rw_file_perms;
+allow hal_camera_default cgroup:file r_file_perms;
+allow hal_camera_default sysfs:dir { open search };
+allow hal_camera_default sysfs:file { read write getattr open };
+allow hal_camera_default proc:dir { open search };
+allow hal_camera_default proc:file { read write getattr open };
+get_prop(hal_camera_default, camera_config_prop)

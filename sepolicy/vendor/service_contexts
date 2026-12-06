@@ -1,1 +1,5 @@
 vendor.hardware.light.ILightsExtension/default u:object_r:hal_light_service:s0
+
+# Nothing Camera
+vendor.noth.hardware.camera.INtCamService/default u:object_r:vendor_hal_noth_camera_service:s0
+com.nothing.camera.postproc.IPostProcService/default u:object_r:vendor_hal_nothing_postproc_service:s0

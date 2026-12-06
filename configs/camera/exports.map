@@ -1,0 +1,15 @@
+{
+  global:
+    _ZN7android17OfflineProcClientC1Ev;
+    _ZN7android17OfflineProcClientC2Ev;
+    _ZN7android17OfflineProcClient11setListenerERKNS_2spINS_25OfflineProcClientListenerEEE;
+    _ZN7android8hardware19IOfflineProcService11asInterfaceERKNS_2spINS_7IBinderEEE;
+    _ZN7android8hardware17OfflineParametersC1ENSt3__16vectorIP13native_handleNS2_9allocatorIS5_EEEES8_NS3_IiNS6_IiEEEESA_;
+    _ZN7android8hardware17OfflineParametersC2ENSt3__16vectorIP13native_handleNS2_9allocatorIS5_EEEES8_NS3_IiNS6_IiEEEESA_;
+    _ZN7android8hardware17OfflineParametersD0Ev;
+    _ZN7android8hardware17OfflineParametersD1Ev;
+    _ZN7android8hardware17OfflineParametersD2Ev;
+    _ZTVN7android8hardware17OfflineParametersE;
+  local:
+    *;
+};

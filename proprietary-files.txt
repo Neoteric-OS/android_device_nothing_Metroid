@@ -273,8 +273,8 @@ vendor/etc/lvacfs_params/4mic/audiozoom_4.txt
 # Bluetooth
 vendor/bin/hw/android.hardware.bluetooth@aidl-service-qti
 vendor/etc/init/android.hardware.bluetooth@aidl-service-qti.rc
-vendor/etc/vintf/manifest/bluetooth_audio.xml
 vendor/etc/vintf/manifest/bluetooth-finder.xml
+vendor/etc/vintf/manifest/bluetooth_audio.xml
 vendor/etc/vintf/manifest/bluetooth_hci.xml
 vendor/etc/vintf/manifest/bluetooth_sar.xml
 vendor/etc/vintf/manifest/bt_lmp_event-saidl.xml
@@ -610,31 +610,9 @@ vendor/lib64/camera/fdconfigvideolite.bin
 vendor/lib64/camera/fdconfigvideomain.bin
 vendor/lib64/camera/fdconfigvideotele.bin
 vendor/lib64/camera/fdconfigvideowide.bin
-vendor/lib64/camera/node/com.nothing.node.aimoon.so
-vendor/lib64/camera/node/com.nothing.node.b2y.so
-vendor/lib64/camera/node/com.nothing.node.beauty.so
-vendor/lib64/camera/node/com.nothing.node.bokehhdr.so
-vendor/lib64/camera/node/com.nothing.node.cfr.so
-vendor/lib64/camera/node/com.nothing.node.dmp.so
-vendor/lib64/camera/node/com.nothing.node.filter.so
-vendor/lib64/camera/node/com.nothing.node.frt.so
-vendor/lib64/camera/node/com.nothing.node.jpeg.so
-vendor/lib64/camera/node/com.nothing.node.jpegr.so
-vendor/lib64/camera/node/com.nothing.node.ldc.so
-vendor/lib64/camera/node/com.nothing.node.mmf.so
-vendor/lib64/camera/node/com.nothing.node.motioncapture.so
-vendor/lib64/camera/node/com.nothing.node.p2y.so
-vendor/lib64/camera/node/com.nothing.node.portrait.so
-vendor/lib64/camera/node/com.nothing.node.rawhdrfront.so
-vendor/lib64/camera/node/com.nothing.node.tfeportraitsupernight.so
-vendor/lib64/camera/node/com.nothing.node.tfesupernight.so
-vendor/lib64/camera/node/com.nothing.node.watermark.so
-vendor/lib64/camera/node/com.nothing.node.y2y.so
 vendor/lib64/camera/qfdserviceconfig.bin
 vendor/lib64/camx.device-impl.so
 vendor/lib64/camx.provider-impl.so
-vendor/lib64/com.nothing.camera.postproc-V1-ndk_platform.so
-vendor/lib64/com.nothing.camera.postproc@1.0-service-impl.so;DISABLE_DEPS
 vendor/lib64/com.qti.camx.chiiqutils.so
 vendor/lib64/com.qti.chifeaturecompatibility.so
 vendor/lib64/com.qti.chiusecaseselector.so
@@ -701,10 +679,6 @@ vendor/lib64/libarcsoft_portrait_distortion_correction.so
 vendor/lib64/libarcsoft_qnnhtp.so
 vendor/lib64/libarcsoft_scbokeh_image.so
 vendor/lib64/libarcsoft_scbokeh_video.so
-vendor/lib64/libarcsoft_tfp_hdr_front.so
-vendor/lib64/libarcsoft_tfp_motioncapture.so
-vendor/lib64/libarcsoft_tfp_sn.so
-vendor/lib64/libarcsoft_tfp_sn_front.so
 vendor/lib64/libarcsoft_triple_fusion.so
 vendor/lib64/libarcsoft_triple_sat.so
 vendor/lib64/libarcsoft_triple_zoomtranslator.so
@@ -758,21 +732,7 @@ vendor/lib64/libmotiondetection.arcsoft.so
 vendor/lib64/libmpbase.so
 vendor/lib64/libnoteengine.so
 vendor/lib64/libnothingzslmotionlevel.so
-vendor/lib64/libntcamallocator.so
-vendor/lib64/libntcamcommonutils.so
-vendor/lib64/libntcamcore.so
-vendor/lib64/libntcamera2ndk_vendor_v3.so
-vendor/lib64/libntcamextened.so
-vendor/lib64/libntcamimage_io.so
-vendor/lib64/libntcammetadata.so
-vendor/lib64/libntcampipepb.so
-vendor/lib64/libntcamselector.so
-vendor/lib64/libntcamskia.so;DISABLE_CHECKELF
-vendor/lib64/libntcamthread.so
-vendor/lib64/libntcamultrahdr.so
-vendor/lib64/libntcamyuv.so
 vendor/lib64/libntf.so
-vendor/lib64/libntofflinepostproc.so
 vendor/lib64/libofestriping.so
 vendor/lib64/libois_channel_stub.so
 vendor/lib64/liboischannel.so
@@ -807,7 +767,14 @@ vendor/lib64/vendor.qti.hardware.camera.aon-service-impl.so
 vendor/lib64/vendor.qti.hardware.camera.offlinecamera-service-impl.so;DISABLE_DEPS
 
 # Camera configs
+vendor/etc/camera/Arabicfont/NotoNaskhArabic.ttf
 vendor/etc/camera/Metroid_smoothzoom_config.json
+vendor/etc/camera/Ndotfont/Ndot-55.otf
+vendor/etc/camera/Robotofont/Roboto-55.ttf
+vendor/etc/camera/SansCJKfont/NotoSansCJK.ttc
+vendor/etc/camera/arc_ghz_data1.bin
+vendor/etc/camera/arc_ghz_data2.bin
+vendor/etc/camera/arc_ghz_data3.bin
 vendor/etc/camera/bokeh_caldata_tele_golden.bin
 vendor/etc/camera/bokeh_caldata_uw_golden.bin
 vendor/etc/camera/camera_temp_power_ctrl.json
@@ -1564,6 +1531,87 @@ product/priv-app/HotwordEnrollmentXGoogleHEXAGON_WIDEBAND/HotwordEnrollmentXGoog
 product/priv-app/HotwordEnrollmentYGoogleHEXAGON_WIDEBAND/HotwordEnrollmentYGoogleHEXAGON_WIDEBAND.apk
 system_ext/etc/permissions/com.android.hotwordenrollment.common.util_WIDEBAND.xml
 system_ext/framework/com.android.hotwordenrollment.common.util_WIDEBAND.jar
+
+# NTCamera
+system/etc/sysconfig/nothing-hiddenapi-package-allowlist.xml
+system_ext/etc/permissions/google-lens-permissions.xml
+system_ext/etc/permissions/privapp-permissions-NTCamera.xml
+system_ext/lib64/libencoderjpeg_jni.so
+system_ext/lib64/libofflineproc_jni.so
+system_ext/priv-app/NTCamera/NTCamera.apk;PRESIGNED;OVERRIDES=Camera2,Aperture
+vendor/etc/richtapresources/NT_camera_photo.he
+vendor/etc/richtapresources/NT_camera_zoom.he
+vendor/etc/richtapresources/strong/NT_camera_photo.he
+vendor/etc/richtapresources/strong/NT_camera_zoom.he
+vendor/etc/richtapresources/weak/NT_camera_photo.he
+vendor/etc/richtapresources/weak/NT_camera_zoom.he
+
+# Nothing Features
+vendor/bin/ntf-service
+vendor/etc/init/init.ntf.rc
+
+# Nothing Camera HAL
+vendor/bin/hw/vendor.noth.hardware.camera-service
+vendor/etc/init/vendor.noth.hardware.camera-service.rc
+vendor/etc/vintf/manifest/com.nothing.camera.postproc-impl.xml
+vendor/etc/vintf/manifest/vendor.noth.hardware.camera-service.xml
+
+# Nothing Camera Libraries
+vendor/lib64/com.nothing.camera.postproc-V1-ndk_platform.so
+vendor/lib64/com.nothing.camera.postproc@1.0-service-impl.so;DISABLE_DEPS
+vendor/lib64/libffavc.so
+vendor/lib64/libiccprofile.so
+vendor/lib64/libntcamallocator.so
+vendor/lib64/libntcamcommonutils.so
+vendor/lib64/libntcamcore.so
+vendor/lib64/libntcamera2ndk_vendor_v3.so
+vendor/lib64/libntcamextened.so
+vendor/lib64/libntcamimage_io.so
+vendor/lib64/libntcammetadata.so
+vendor/lib64/libntcampipepb.so
+vendor/lib64/libntcamselector.so
+vendor/lib64/libntcamskia.so
+vendor/lib64/libntcamthread.so
+vendor/lib64/libntcamultrahdr.so
+vendor/lib64/libntcamyuv.so
+vendor/lib64/libntofflinepostproc.so
+vendor/lib64/vendor.noth.hardware.camera-V1-ndk.so
+vendor/lib64/vendor.noth.hardware.camera-service-impl.so
+
+# Nothing Camera Arcsoft Libraries
+vendor/lib64/libarcsoft_tfp_grf.so
+vendor/lib64/libarcsoft_tfp_hdr.so
+vendor/lib64/libarcsoft_tfp_hdr_front.so
+vendor/lib64/libarcsoft_tfp_motioncapture.so
+vendor/lib64/libarcsoft_tfp_sn.so
+vendor/lib64/libarcsoft_tfp_sn_front.so
+vendor/lib64/libarcsoft_tfp_super_resolution.so
+vendor/lib64/libhyperzoom.arcsoft.so
+
+# Nothing Camera Nodes
+vendor/lib64/camera/node/com.nothing.node.aimoon.so
+vendor/lib64/camera/node/com.nothing.node.b2y.so
+vendor/lib64/camera/node/com.nothing.node.beauty.so
+vendor/lib64/camera/node/com.nothing.node.bokehhdr.so
+vendor/lib64/camera/node/com.nothing.node.cfr.so
+vendor/lib64/camera/node/com.nothing.node.dmp.so
+vendor/lib64/camera/node/com.nothing.node.filter.so
+vendor/lib64/camera/node/com.nothing.node.frmselect.so
+vendor/lib64/camera/node/com.nothing.node.frt.so
+vendor/lib64/camera/node/com.nothing.node.jpeg.so
+vendor/lib64/camera/node/com.nothing.node.jpegr.so
+vendor/lib64/camera/node/com.nothing.node.ldc.so
+vendor/lib64/camera/node/com.nothing.node.mmf.so
+vendor/lib64/camera/node/com.nothing.node.motioncapture.so
+vendor/lib64/camera/node/com.nothing.node.p2y.so
+vendor/lib64/camera/node/com.nothing.node.portrait.so
+vendor/lib64/camera/node/com.nothing.node.rawhdr.so
+vendor/lib64/camera/node/com.nothing.node.rawhdrfront.so
+vendor/lib64/camera/node/com.nothing.node.rawsr.so
+vendor/lib64/camera/node/com.nothing.node.tfeportraitsupernight.so
+vendor/lib64/camera/node/com.nothing.node.tfesupernight.so
+vendor/lib64/camera/node/com.nothing.node.watermark.so
+vendor/lib64/camera/node/com.nothing.node.y2y.so
 
 # Identity
 vendor/bin/hw/android.hardware.identity-service-qti

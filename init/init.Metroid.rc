@@ -4,6 +4,48 @@ on init
     # Property used for sku specific sysconfig and permissions
     setprop ro.boot.product.hardware.sku ${ro.boot.hardware.sku}
 
+on post-fs-data
+    # Camera bokeh calibration data
+    mkdir /mnt/vendor/persist/camera 0777 cameraserver cameraserver
+    mkdir /data/vendor/camera 0775 camera camera
+    chmod 0444 /mnt/vendor/persist/camera/bokeh_caldata_uw_persist.bin
+    copy /mnt/vendor/persist/camera/bokeh_caldata_uw_persist.bin /data/vendor/camera/bokeh_caldata_uw_persist.bin
+    chmod 0444 /data/vendor/camera/bokeh_caldata_uw_persist.bin
+    chown cameraserver audio /data/vendor/camera/bokeh_caldata_uw_persist.bin
+
+    chmod 0444 /mnt/vendor/persist/camera/bokeh_caldata_tele_persist.bin
+    copy /mnt/vendor/persist/camera/bokeh_caldata_tele_persist.bin /data/vendor/camera/bokeh_caldata_tele_persist.bin
+    chmod 0444 /data/vendor/camera/bokeh_caldata_tele_persist.bin
+    chown cameraserver audio /data/vendor/camera/bokeh_caldata_tele_persist.bin
+
+    copy /vendor/etc/camera/bokeh_caldata_uw_golden.bin /data/vendor/camera/bokeh_caldata_uw_golden.bin
+    chmod 0444 /data/vendor/camera/bokeh_caldata_uw_golden.bin
+    chown cameraserver audio /data/vendor/camera/bokeh_caldata_uw_golden.bin
+
+    copy /vendor/etc/camera/bokeh_caldata_tele_golden.bin /data/vendor/camera/bokeh_caldata_tele_golden.bin
+    chmod 0444 /data/vendor/camera/bokeh_caldata_tele_golden.bin
+    chown cameraserver audio /data/vendor/camera/bokeh_caldata_tele_golden.bin
+
+    # Camera reserve memory pool
+    chmod 0770 /proc/reserve_pool
+    chown cameraserver cameraserver /proc/reserve_pool
+    chmod 0770 /proc/reserve_pool/reserve_pool
+    chown cameraserver cameraserver /proc/reserve_pool/reserve_pool
+    chmod 0770 /proc/reserve_pool/inpool_pid_0
+    chown cameraserver cameraserver /proc/reserve_pool/inpool_pid_0
+    chmod 0770 /proc/reserve_pool/inpool_pid_1
+    chown cameraserver cameraserver /proc/reserve_pool/inpool_pid_1
+    chmod 0770 /proc/reserve_pool/inpool_pid_2
+    chown cameraserver cameraserver /proc/reserve_pool/inpool_pid_2
+    chmod 0770 /proc/reserve_pool/inpool_pid_3
+    chown cameraserver cameraserver /proc/reserve_pool/inpool_pid_3
+    chmod 0770 /proc/reserve_pool/reserve_pool_pages
+    chown cameraserver cameraserver /proc/reserve_pool/reserve_pool_pages
+    chmod 0770 /proc/reserve_pool/reserve_pool_info
+    chown cameraserver cameraserver /proc/reserve_pool/reserve_pool_info
+    chmod 0770 /proc/reserve_pool/reserve_pool_cpu_set
+    chown cameraserver cameraserver /proc/reserve_pool/reserve_pool_cpu_set
+
 on boot
     chown system system /dev/cpuset/cgroup.procs
     chown system system /dev/cpuset/foreground/cgroup.procs
