@@ -6,8 +6,9 @@
 #include "CameraProviderExtension.h"
 #include <fstream>
 #define TORCH_BRIGHTNESS "brightness"
-#define TORCH_MAX_BRIGHTNESS "max_brightness"
 #define TOGGLE_SWITCH "/sys/devices/platform/soc/c42d000.qcom,spmi/spmi-0/0-01/c42d000.qcom,spmi:qcom,pmxr2230@1:qcom,flash_led@ee00/leds/led:switch_0/brightness"
+#define TOGGLE_SWITCH_TRIGGER "/sys/devices/platform/soc/c42d000.qcom,spmi/spmi-0/0-01/c42d000.qcom,spmi:qcom,pmxr2230@1:qcom,flash_led@ee00/leds/led:switch_0/trigger"
+#define SWITCH_TRIGGER_NAME "switch0_trigger"
 static std::string kTorchLedPaths[] = {
         "/sys/devices/platform/soc/c42d000.qcom,spmi/spmi-0/0-01/c42d000.qcom,spmi:qcom,pmxr2230@1:qcom,flash_led@ee00/leds/led:torch_0",
         "/sys/devices/platform/soc/c42d000.qcom,spmi/spmi-0/0-01/c42d000.qcom,spmi:qcom,pmxr2230@1:qcom,flash_led@ee00/leds/led:torch_3",
@@ -46,6 +47,9 @@ int32_t getTorchMaxStrengthLevelExt() {
     return 105;
 }
 int32_t getTorchStrengthLevelExt() {
+    if (get(TOGGLE_SWITCH, 0) == 0)
+        return getTorchDefaultStrengthLevelExt();
+
     // We write same value in the both LEDs,
     // so get from one.
     auto node = kTorchLedPaths[0] + "/" + TORCH_BRIGHTNESS;
@@ -53,13 +57,29 @@ int32_t getTorchStrengthLevelExt() {
 }
 
 void setTorchStrengthLevelExt(int32_t torchStrength, bool enabled) {
-    set(TOGGLE_SWITCH, 0);
+    if (!enabled) {
+        // The camera HAL normally turns the switch off through its LED
+        // trigger. If it did not, force the switch off here. Writing 0
+        // to the brightness makes the LED core unbind the default
+        // trigger, so always rebind it afterwards; otherwise all
+        // subsequent flash/torch trigger events would be ignored until
+        // reboot.
+        if (get(TOGGLE_SWITCH, 1) != 0)
+            set(TOGGLE_SWITCH, 0);
+        set(TOGGLE_SWITCH_TRIGGER, SWITCH_TRIGGER_NAME);
+        return;
+    }
+
+    // Enable switch FIRST, then write torch brightness.
+    // Writing brightness while switch is off still marks channels
+    // as configured in leds-qti-flash (qti_flash_led_enable sets
+    // fnode->configured = true), which breaks subsequent flash firing.
+    set(TOGGLE_SWITCH, 255);
+
     for (auto& path : kTorchLedPaths) {
         auto node = path + "/" + TORCH_BRIGHTNESS;
         set(node, torchStrength);
     }
-    if (enabled)
-        set(TOGGLE_SWITCH, 255);
 }
 
 void setTorchModeExt(bool enabled) {
