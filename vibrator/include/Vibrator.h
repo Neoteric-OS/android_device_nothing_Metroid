@@ -19,14 +19,35 @@
 #include <aidl/android/hardware/vibrator/BnVibrator.h>
 #include <android-base/thread_annotations.h>
 
-
+#include <array>
+#include <chrono>
+#include <condition_variable>
+#include <cstdint>
+#include <memory>
 #include <mutex>
+#include <string>
 #include <thread>
+#include <vector>
 
 namespace aidl {
 namespace android {
 namespace hardware {
 namespace vibrator {
+
+// Must match kernel drivers/misc/haptic_hv/haptic_hv.h (AAC_RICHTAP_SUPPORT).
+#pragma pack(push, 4)
+struct RichtapMmapBuf {
+    uint8_t status;
+    uint8_t bit;
+    int16_t length;
+    uint32_t reserve;
+    RichtapMmapBuf* kernel_next;
+    RichtapMmapBuf* user_next;
+    uint8_t data[1000];
+};
+#pragma pack(pop)
+
+static_assert(sizeof(RichtapMmapBuf) == 1024, "RichtapMmapBuf size mismatch with kernel");
 
 class Vibrator : public BnVibrator {
   public:
@@ -76,21 +97,101 @@ class Vibrator : public BnVibrator {
                                      const std::shared_ptr<IVibratorCallback>& callback) override;
 
   private:
+    enum class StepType {
+        WAIT,
+        RAM,
+        LOOP_RAMP,
+        RTP_BURST,
+    };
+
+    struct RtpEvent {
+        int32_t delayMs = 0;  // internal silence before this primitive inside the burst
+        CompositePrimitive primitive = CompositePrimitive::NOOP;
+        float scale = 0.0f;
+    };
+
+    struct JobStep {
+        int32_t delayMs = 0;
+        int32_t durationMs = 0;
+        StepType type = StepType::WAIT;
+        int waveIndex = 1;
+        uint8_t repeatCount = 0;
+        uint8_t gain = 0x80;
+        std::vector<uint8_t> rampGains;
+        std::vector<RtpEvent> rtpEvents;
+    };
+
+    struct Job {
+        uint64_t generation = 0;
+        std::chrono::steady_clock::time_point startTime;
+        std::vector<JobStep> steps;
+    };
+
     mutable std::mutex mMutex;
-    bool mIsVibrating GUARDED_BY(mMutex) = false;
-    std::shared_ptr<IVibratorCallback> mVibrationCallback GUARDED_BY(mMutex) = nullptr;
+    std::condition_variable mCv;
+    std::thread mWorker;
+
+    uint64_t mGeneration GUARDED_BY(mMutex) = 0;
+    bool mStopping GUARDED_BY(mMutex) = false;
+    bool mHasJob GUARDED_BY(mMutex) = false;
+    bool mJobActive GUARDED_BY(mMutex) = false;
+    bool mLoopActive GUARDED_BY(mMutex) = false;
+    bool mRtpActive GUARDED_BY(mMutex) = false;
+    Job mPendingJob GUARDED_BY(mMutex);
+    std::shared_ptr<IVibratorCallback> mActiveCallback GUARDED_BY(mMutex) = nullptr;
+
+    bool mIsOnMode GUARDED_BY(mMutex) = false;
     float mCurrentAmplitude GUARDED_BY(mMutex) = 1.0f;
 
-    bool writeNode(const std::string& node, const std::string& value);
-    std::string readNode(const std::string& node);
+    bool mRamReady GUARDED_BY(mMutex) = false;
+    bool mSeq1Cleared GUARDED_BY(mMutex) = false;
+    int mRamNum GUARDED_BY(mMutex) = 4;
+    bool mHasAutoBrake = false;
+    bool mAutoBrakeEnabled GUARDED_BY(mMutex) = true;
+    uint8_t mLastGain GUARDED_BY(mMutex) = 0;
+    float mResonantFreqHz = 170.0f;
 
-    void stopLocked();
-    void playHaptics(int ramIndex, int32_t durationMs, uint8_t gainByte);
-    void dispatchVibrate(int32_t timeoutMs,
-                         const std::shared_ptr<IVibratorCallback>& callback);
-    void setGainLocked(uint8_t gain);
-    static uint8_t strengthToGain(EffectStrength strength);
-    float readF0();
+    // 24 kHz RichTap RTP engine (/dev/aw86927_haptic)
+    static constexpr size_t kPrimitiveCount = static_cast<size_t>(CompositePrimitive::LOW_TICK) + 1;
+    int mRtpFd GUARDED_BY(mMutex) = -1;
+    RichtapMmapBuf* mRtpMap GUARDED_BY(mMutex) = nullptr;
+    size_t mRtpMapSize GUARDED_BY(mMutex) = 0;
+    bool mRtpInitAttempted GUARDED_BY(mMutex) = false;
+    std::array<std::vector<int8_t>, kPrimitiveCount> mPrimitiveWaves;
+
+    bool nodeExists(const std::string& node) const;
+    bool writeNode(const std::string& node, const std::string& value);
+    std::string readNode(const std::string& node) const;
+
+    void initPrimitiveWaves();
+    const std::vector<int8_t>* getPrimitiveWave(CompositePrimitive primitive) const;
+    bool ensureRtpReadyLocked() REQUIRES(mMutex);
+    void stopRtpLocked() REQUIRES(mMutex);
+    bool waitUntilCancelledLocked(std::unique_lock<std::mutex>& lock, uint64_t gen,
+                                  std::chrono::steady_clock::time_point deadline) REQUIRES(mMutex);
+    bool streamRtpBurstLocked(std::unique_lock<std::mutex>& lock, uint64_t gen,
+                              const std::vector<RtpEvent>& events, int32_t totalDurationMs,
+                              std::chrono::steady_clock::time_point burstStart) REQUIRES(mMutex);
+
+    void ensureRamReadyLocked() REQUIRES(mMutex);
+    void setGainLocked(uint8_t gain) REQUIRES(mMutex);
+    void setAutoBrakeLocked(bool enable) REQUIRES(mMutex);
+    void stopHardwareLocked() REQUIRES(mMutex);
+    void playRamLocked(int waveIndex, uint8_t repeatCount, uint8_t gain) REQUIRES(mMutex);
+    void playLoopLocked(int32_t durationMs, uint8_t gain) REQUIRES(mMutex);
+
+    void workerLoop();
+    static bool isTransientTapBurst(const std::vector<RtpEvent>& events);
+    static std::vector<JobStep> buildRtpComposeSteps(const std::vector<CompositeEffect>& composite);
+    static std::vector<JobStep> buildFallbackComposeSteps(
+            const std::vector<CompositeEffect>& composite);
+    static void notifyCallback(const std::shared_ptr<IVibratorCallback>& callback);
+    static uint8_t scaleToClickGain(float scale);
+    static uint8_t scaleToLoopGain(float scale);
+    static uint8_t strengthToClickGain(EffectStrength strength);
+    static uint8_t strengthToThudGain(EffectStrength strength);
+    static float strengthToRtpScale(EffectStrength strength);
+    float readResonantFrequency() const;
 };
 
 }  // namespace vibrator

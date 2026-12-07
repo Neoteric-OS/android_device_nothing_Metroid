@@ -1,0 +1,2 @@
+# Awinic AW8693x RichTap RTP device
+allow hal_vibrator_default haptic_device:chr_file rw_file_perms;

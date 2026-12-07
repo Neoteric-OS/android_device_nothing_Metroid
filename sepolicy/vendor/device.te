@@ -7,3 +7,5 @@ type led_device, dev_type;
 # Camera
 type nt_cam_device, dev_type;
 
+# Vibrator
+type haptic_device, dev_type;

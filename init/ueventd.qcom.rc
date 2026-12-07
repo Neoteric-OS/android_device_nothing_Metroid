@@ -480,6 +480,7 @@ subsystem mem_buf_vm
 /sys/class/leds/blue     hw_pattern   0640    system    system
 
 #Haptics class devices
+/dev/aw86927_haptic                            0660    system    system
 /sys/class/qcom-haptics    visense_enabled     0400    system    system
 /sys/class/qcom-haptics    primitive_duration  0600    system    system
 /sys/class/qcom-haptics    v_gain_error        0640    system    audio

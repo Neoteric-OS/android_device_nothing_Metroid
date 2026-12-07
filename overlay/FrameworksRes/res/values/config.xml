@@ -508,6 +508,14 @@
          for more details on the constant values and meanings. -->
     <integer name="config_defaultHapticFeedbackIntensity">3</integer>
 
+    <!-- Per-level vibration scale factors for LOW / MEDIUM / HIGH (maps directly to 40/70/100%
+         across all usages per Android's VibrationConfig specification). -->
+    <string-array name="config_vibrationIntensityScaleFactors" translatable="false">
+        <item>0.4</item>
+        <item>0.7</item>
+        <item>1.0</item>
+    </string-array>
+
     <!-- Indicate available ColorDisplayManager.COLOR_MODE_xxx. -->
     <integer-array name="config_availableColorModes">
         <item>0</item> <!-- COLOR_MODE_NATURAL -->
