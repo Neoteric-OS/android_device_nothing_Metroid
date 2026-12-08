@@ -128,6 +128,10 @@ PRODUCT_COPY_FILES += \
 PRODUCT_PACKAGES += \
     android.hardware.cas-V1-ndk.vendor
 
+# Charging control
+PRODUCT_PACKAGES += \
+    nt-charging-control
+
 # ConfigStore
 PRODUCT_PACKAGES += \
     vendor.qti.hardware.capabilityconfigstore@1.0.vendor

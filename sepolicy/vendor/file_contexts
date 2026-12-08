@@ -50,3 +50,5 @@
 /(vendor|system/vendor)/bin/ntf-service                            u:object_r:ntf_exec:s0
 /dev/ntfeature                                                     u:object_r:ntf_file:s0
 
+# Charging control
+/vendor/bin/nt-charging-control										u:object_r:nt_chg_exec:s0
