@@ -14,6 +14,7 @@ genfscon sysfs /devices/platform/soc/8c0000.qcom,qupv3_2_geni_se/89c000.i2c/i2c-
 # Charging Control
 genfscon proc /charger/scenario_fcc u:object_r:vendor_proc_charger:s0
 genfscon proc /charger/usb_real_type u:object_r:vendor_proc_charger:s0
+genfscon proc /charger/charging_en u:object_r:vendor_proc_charger:s0
 
 # PowerShare
 genfscon sysfs /class/qcom-battery/wireless_boost_en u:object_r:sysfs_powershare:s0

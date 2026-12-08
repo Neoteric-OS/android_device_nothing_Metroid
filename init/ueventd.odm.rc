@@ -74,3 +74,6 @@ external_firmware_handler /devices/platform/soc/soc:gh-secure-vm-loader@1/firmwa
 # Glyph Matrix
 /dev/matrix_leds 0664 system system
 
+# Charger
+/proc/charger/charging_en 0660 system system
+
