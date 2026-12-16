@@ -28,6 +28,7 @@ import android.util.Log;
 import androidx.preference.PreferenceManager;
 
 import com.nothing.thirdparty.GlyphService;
+import com.nothing.thirdparty.R;
 import com.nothing.thirdparty.constants.Constants;
 import com.nothing.thirdparty.render.ColorUtils;
 import com.nothing.thirdparty.assets.EssentialNotificationIcons;
@@ -376,8 +377,9 @@ public class GlyphNotificationService
             }
         }
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
+        int timerDefault = getResources().getBoolean(R.bool.default_glyph_timer_enabled) ? 1 : 0;
         boolean timerEnabled = Settings.Secure.getInt(getContentResolver(),
-                Constants.TIMER_ENABLED, 1) == 1;
+                Constants.TIMER_ENABLED, timerDefault) == 1;
         boolean progressEnabled = prefs.getBoolean(Constants.PROGRESS_ENABLED, true);
         if (!timerEnabled) GlyphTimerNotificationRenderer.clearForegroundProgress();
         if (!timerEnabled && !progressEnabled) {

@@ -35,6 +35,7 @@ import android.telephony.TelephonyManager;
 import android.text.TextUtils;
 import android.util.Log;
 
+import com.nothing.thirdparty.R;
 import com.nothing.thirdparty.constants.Constants;
 
 import java.io.FileOutputStream;
@@ -247,8 +248,9 @@ public class GlyphRecordingLedService extends Service {
     }
 
     private void updateSettings() {
+        int defaultVal = getResources().getBoolean(R.bool.default_glyph_recording_led_enabled) ? 1 : 0;
         mFeatureEnabled = Settings.Secure.getInt(
-                getContentResolver(), Constants.RECORDING_LED_ENABLED, 1) == 1;
+                getContentResolver(), Constants.RECORDING_LED_ENABLED, defaultVal) == 1;
         if (mFeatureEnabled) {
             refreshExcludedPackages();
             registerCallbacks();

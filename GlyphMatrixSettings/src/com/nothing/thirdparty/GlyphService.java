@@ -767,10 +767,11 @@ public class GlyphService extends Service {
     private void ensureGlyphNotificationService() {
         try {
             SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
+            int timerDefault = getResources().getBoolean(R.bool.default_glyph_timer_enabled) ? 1 : 0;
             boolean needed = prefs.getBoolean(Constants.NOTIFICATION_ANIMATIONS_ENABLED, true)
                     || prefs.getBoolean(Constants.ESSENTIAL_NOTIFICATIONS_ENABLED, false)
                     || prefs.getBoolean(Constants.PROGRESS_ENABLED, true)
-                    || Settings.Secure.getInt(getContentResolver(), Constants.TIMER_ENABLED, 1) == 1;
+                    || Settings.Secure.getInt(getContentResolver(), Constants.TIMER_ENABLED, timerDefault) == 1;
             if (!needed) return;
             startService(new Intent(this, GlyphNotificationService.class));
         } catch (Exception e) {

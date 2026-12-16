@@ -20,6 +20,7 @@ import android.util.Log;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 
+import com.nothing.thirdparty.R;
 import com.nothing.thirdparty.constants.Constants;
 import com.nothing.thirdparty.services.GlyphNotificationService;
 
@@ -316,10 +317,12 @@ public final class GlyphTimerForegroundReader {
     }
 
     private boolean isTimerEnabled() {
+        int timerDefault = mContext.getResources().getBoolean(
+                R.bool.default_glyph_timer_enabled) ? 1 : 0;
         return Settings.Global.getInt(mContext.getContentResolver(),
                 Constants.GLYPH_MATRIX_ENABLE, 1) == 1
                 && Settings.Secure.getInt(mContext.getContentResolver(),
-                Constants.TIMER_ENABLED, 1) == 1;
+                Constants.TIMER_ENABLED, timerDefault) == 1;
     }
 
     private boolean isClockPackage(String packageName) {

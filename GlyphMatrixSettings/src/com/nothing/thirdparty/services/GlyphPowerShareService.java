@@ -20,6 +20,7 @@ import java.io.FileInputStream;
 import java.nio.charset.StandardCharsets;
 
 import com.nothing.thirdparty.GlyphService;
+import com.nothing.thirdparty.R;
 import com.nothing.thirdparty.constants.Constants;
 import com.nothing.thirdparty.render.GlyphMatrixUtils;
 
@@ -114,7 +115,8 @@ public class GlyphPowerShareService extends Service {
     }
 
     private void updateSettings() {
-        mEnabled = Settings.Secure.getInt(getContentResolver(), Constants.POWERSHARE_ENABLED, 0) == 1
+        int defaultVal = getResources().getBoolean(R.bool.default_glyph_powershare_enabled) ? 1 : 0;
+        mEnabled = Settings.Secure.getInt(getContentResolver(), Constants.POWERSHARE_ENABLED, defaultVal) == 1
                 && Settings.Global.getInt(getContentResolver(), Constants.GLYPH_MATRIX_ENABLE, 1) == 1;
         if (!mEnabled) {
             if (mPollHandler != null) {

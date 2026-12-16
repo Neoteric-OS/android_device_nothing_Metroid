@@ -75,7 +75,9 @@ public class GlyphMatrixSettingsFragment extends SettingsBasePreferenceFragment
             Constants.POWERSHARE_ENABLED,
             Constants.VOLUME_INDICATOR_ENABLED,
             Constants.MUSIC_VISUALIZER_ENABLED,
-            Constants.RECORDING_LED_ENABLED
+            Constants.RECORDING_LED_ENABLED,
+            Constants.FLIP_TO_GLYPH,
+            Constants.BEDTIME_SCHEDULE
     };
 
     private boolean mFirstResume = true;
@@ -88,8 +90,6 @@ public class GlyphMatrixSettingsFragment extends SettingsBasePreferenceFragment
     private View mToysCarouselContent;
     private FooterPreference mToysReorderInfoPref;
     private ListPreference mTimeoutPref;
-    private SwitchPreferenceCompat mFlipToGlyphPref;
-    private SwitchPreferenceCompat mBedtimeSchedulePref;
 
     private GlyphMatrixPreviewView mPreviewView;
     private RecyclerView mToysRecyclerView;
@@ -392,24 +392,6 @@ public class GlyphMatrixSettingsFragment extends SettingsBasePreferenceFragment
         AlwaysOnToyPreference alwaysOnToyPref = findPreference(Constants.GLYPH_ALWAYS_ON_TOY);
         mAlwaysOnToyController = new AlwaysOnToyController(mDbHelper, alwaysOnToyPref);
 
-        mFlipToGlyphPref = findPreference(Constants.FLIP_TO_GLYPH);
-        if (mFlipToGlyphPref != null) {
-            mFlipToGlyphPref.setOnPreferenceChangeListener((preference, newValue) -> {
-                Settings.Secure.putInt(requireContext().getContentResolver(),
-                        Constants.FLIP_TO_GLYPH, ((Boolean) newValue) ? 1 : 0);
-                return true;
-            });
-        }
-
-        mBedtimeSchedulePref = findPreference(Constants.BEDTIME_SCHEDULE);
-        if (mBedtimeSchedulePref != null) {
-            mBedtimeSchedulePref.setOnPreferenceChangeListener((preference, newValue) -> {
-                Settings.Secure.putInt(requireContext().getContentResolver(),
-                        Constants.BEDTIME_SCHEDULE, ((Boolean) newValue) ? 1 : 0);
-                return true;
-            });
-        }
-
         Preference notifications = findPreference(KEY_GLYPH_NOTIFICATIONS);
         if (notifications != null) {
             notifications.setOnPreferenceClickListener(preference -> {
@@ -448,8 +430,6 @@ public class GlyphMatrixSettingsFragment extends SettingsBasePreferenceFragment
         for (String key : FEATURE_TOGGLE_KEYS) {
             SwitchPreferenceCompat feature = findPreference(key);
             if (feature != null) {
-                feature.setChecked(Settings.Secure.getInt(requireContext().getContentResolver(),
-                        key, getFeatureDefaultValue(key)) == 1);
                 feature.setOnPreferenceChangeListener((preference, newValue) -> {
                     Settings.Secure.putInt(requireContext().getContentResolver(), key,
                             ((Boolean) newValue) ? 1 : 0);
@@ -514,21 +494,15 @@ public class GlyphMatrixSettingsFragment extends SettingsBasePreferenceFragment
             mTimeoutPref.setValue(String.valueOf(timeoutSec));
         }
 
-        if (mFlipToGlyphPref != null) {
-            mFlipToGlyphPref.setChecked(Settings.Secure.getInt(requireContext().getContentResolver(),
-                    Constants.FLIP_TO_GLYPH, 0) == 1);
-        }
-
-        if (mBedtimeSchedulePref != null) {
-            mBedtimeSchedulePref.setChecked(Settings.Secure.getInt(requireContext().getContentResolver(),
-                    Constants.BEDTIME_SCHEDULE, 0) == 1);
-        }
-
         for (String key : FEATURE_TOGGLE_KEYS) {
             SwitchPreferenceCompat feature = findPreference(key);
             if (feature != null) {
-                feature.setChecked(Settings.Secure.getInt(requireContext().getContentResolver(),
-                        key, getFeatureDefaultValue(key)) == 1);
+                try {
+                    feature.setChecked(Settings.Secure.getInt(
+                            requireContext().getContentResolver(), key) == 1);
+                } catch (Settings.SettingNotFoundException ignored) {
+                    // Keep the default value defined in XML.
+                }
             }
         }
         SwitchPreferenceCompat autoBrightness = findPreference(Constants.AUTO_BRIGHTNESS_ENABLED);
@@ -543,12 +517,6 @@ public class GlyphMatrixSettingsFragment extends SettingsBasePreferenceFragment
             callAnimations.setChecked(callEnabled);
             mCallPreferencesController.applyEnabled(callEnabled);
         }
-    }
-
-    private static int getFeatureDefaultValue(String key) {
-        return (Constants.TIMER_ENABLED.equals(key)
-                || Constants.RECORDING_LED_ENABLED.equals(key)
-                || Constants.CALL_ANIMATIONS_ENABLED.equals(key)) ? 1 : 0;
     }
 
     private void scanGlyphToys() {

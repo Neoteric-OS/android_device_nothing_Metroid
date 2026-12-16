@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copyright (C) 2026 Neoteric OS
+    SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <bool name="default_glyph_timer_enabled">true</bool>
+    <bool name="default_glyph_charging_enabled">true</bool>
+    <bool name="default_glyph_powershare_enabled">true</bool>
+    <bool name="default_glyph_volume_indicator_enabled">true</bool>
+    <bool name="default_glyph_music_visualizer_enabled">false</bool>
+    <bool name="default_glyph_recording_led_enabled">true</bool>
+    <bool name="default_glyph_flip_to_glyph">false</bool>
+    <bool name="default_glyph_bedtime_schedule">false</bool>
+</resources>

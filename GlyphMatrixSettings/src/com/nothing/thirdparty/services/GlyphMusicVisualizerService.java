@@ -27,6 +27,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import com.nothing.thirdparty.GlyphService;
+import com.nothing.thirdparty.R;
 import com.nothing.thirdparty.constants.Constants;
 import com.nothing.thirdparty.render.GlyphMatrixUtils;
 
@@ -150,7 +151,8 @@ public class GlyphMusicVisualizerService extends Service {
 
     private void updateEnabledState() {
         boolean wasEnabled = mEnabled;
-        mEnabled = Settings.Secure.getInt(getContentResolver(), Constants.MUSIC_VISUALIZER_ENABLED, 0) == 1
+        int defaultVal = getResources().getBoolean(R.bool.default_glyph_music_visualizer_enabled) ? 1 : 0;
+        mEnabled = Settings.Secure.getInt(getContentResolver(), Constants.MUSIC_VISUALIZER_ENABLED, defaultVal) == 1
                 && Settings.Global.getInt(getContentResolver(), Constants.GLYPH_MATRIX_ENABLE, 1) == 1;
 
         if (mEnabled && !wasEnabled) {

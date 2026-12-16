@@ -22,6 +22,7 @@ import android.os.SystemClock;
 import android.provider.Settings;
 
 import com.nothing.thirdparty.GlyphService;
+import com.nothing.thirdparty.R;
 import com.nothing.thirdparty.constants.Constants;
 import com.nothing.thirdparty.render.GlyphMatrixUtils;
 
@@ -102,7 +103,8 @@ public class GlyphFlipService extends Service implements SensorEventListener {
     }
 
     private void updateSettings() {
-        mEnabled = Settings.Secure.getInt(getContentResolver(), Constants.FLIP_TO_GLYPH, 0) == 1
+        int defaultVal = getResources().getBoolean(R.bool.default_glyph_flip_to_glyph) ? 1 : 0;
+        mEnabled = Settings.Secure.getInt(getContentResolver(), Constants.FLIP_TO_GLYPH, defaultVal) == 1
                 && Settings.Global.getInt(getContentResolver(), Constants.GLYPH_MATRIX_ENABLE, 1) == 1;
 
         if (mEnabled && mAccelerometer != null && mSensorManager != null) {

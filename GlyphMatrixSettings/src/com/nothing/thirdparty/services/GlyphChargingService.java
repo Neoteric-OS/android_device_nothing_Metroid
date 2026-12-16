@@ -25,6 +25,7 @@ import android.os.SystemClock;
 import android.provider.Settings;
 
 import com.nothing.thirdparty.GlyphService;
+import com.nothing.thirdparty.R;
 import com.nothing.thirdparty.constants.Constants;
 import com.nothing.thirdparty.render.BatteryRenderer;
 import com.nothing.thirdparty.render.GlyphBatteryText;
@@ -268,7 +269,8 @@ public class GlyphChargingService extends Service {
     }
 
     private boolean isEnabled(String key) {
-        return Settings.Secure.getInt(getContentResolver(), key, 0) == 1
+        int defaultVal = getResources().getBoolean(R.bool.default_glyph_charging_enabled) ? 1 : 0;
+        return Settings.Secure.getInt(getContentResolver(), key, defaultVal) == 1
                 && Settings.Global.getInt(getContentResolver(), Constants.GLYPH_MATRIX_ENABLE, 1) == 1;
     }
 

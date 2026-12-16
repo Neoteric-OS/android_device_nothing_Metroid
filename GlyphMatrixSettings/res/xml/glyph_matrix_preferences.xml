@@ -126,49 +126,49 @@
             android:key="glyph_timer_enabled"
             android:title="@string/glyph_timer_title"
             android:summary="@string/glyph_timer_summary"
-            android:defaultValue="true" />
+            android:defaultValue="@bool/default_glyph_timer_enabled" />
 
         <SwitchPreferenceCompat
             android:key="glyph_charging_enabled"
             android:title="@string/glyph_charging_title"
             android:summary="@string/glyph_charging_summary"
-            android:defaultValue="true" />
+            android:defaultValue="@bool/default_glyph_charging_enabled" />
 
         <SwitchPreferenceCompat
             android:key="glyph_powershare_enabled"
             android:title="@string/glyph_powershare_title"
             android:summary="@string/glyph_powershare_summary"
-            android:defaultValue="true" />
+            android:defaultValue="@bool/default_glyph_powershare_enabled" />
 
         <SwitchPreferenceCompat
             android:key="glyph_volume_indicator_enabled"
             android:title="@string/glyph_volume_title"
             android:summary="@string/glyph_volume_summary"
-            android:defaultValue="true" />
+            android:defaultValue="@bool/default_glyph_volume_indicator_enabled" />
 
         <SwitchPreferenceCompat
             android:key="glyph_music_visualizer_enabled"
             android:title="@string/glyph_music_title"
             android:summary="@string/glyph_music_summary"
-            android:defaultValue="false" />
+            android:defaultValue="@bool/default_glyph_music_visualizer_enabled" />
 
         <SwitchPreferenceCompat
             android:key="glyph_recording_led_enabled"
             android:title="@string/glyph_recording_led_title"
             android:summary="@string/glyph_recording_led_summary"
-            android:defaultValue="true" />
+            android:defaultValue="@bool/default_glyph_recording_led_enabled" />
 
         <SwitchPreferenceCompat
             android:key="glyph_flip_to_glyph"
             android:title="@string/flip_to_glyph_title"
             android:summary="@string/flip_to_glyph_desc"
-            android:defaultValue="false" />
+            android:defaultValue="@bool/default_glyph_flip_to_glyph" />
 
         <SwitchPreferenceCompat
             android:key="glyph_bedtime_schedule"
             android:title="@string/bedtime_schedule_title"
             android:summary="@string/bedtime_schedule_desc"
-            android:defaultValue="false" />
+            android:defaultValue="@bool/default_glyph_bedtime_schedule" />
 
     </PreferenceCategory>
 
