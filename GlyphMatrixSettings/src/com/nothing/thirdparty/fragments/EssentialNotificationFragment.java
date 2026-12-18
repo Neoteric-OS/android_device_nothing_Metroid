@@ -21,6 +21,7 @@ import com.android.settingslib.widget.SettingsBasePreferenceFragment;
 import com.nothing.thirdparty.EssentialNotificationActivity;
 import com.nothing.thirdparty.R;
 import com.nothing.thirdparty.constants.Constants;
+import com.nothing.thirdparty.manager.AnimationOverridesStore;
 import com.nothing.thirdparty.notifications.EssentialIconCatalog;
 import com.nothing.thirdparty.notifications.EssentialIconCatalog.IconChoices;
 import com.nothing.thirdparty.services.GlyphNotificationService;
@@ -83,6 +84,16 @@ public class EssentialNotificationFragment extends SettingsBasePreferenceFragmen
             perAppIcons.setOnPreferenceClickListener(p -> {
                 startActivity(new Intent(requireContext(), EssentialNotificationActivity.class)
                         .putExtra(Constants.EXTRA_SCREEN, Constants.SCREEN_ESSENTIAL_APP_ICONS));
+                return true;
+            });
+        }
+
+        Preference perContactIcons = findPreference(Constants.ESSENTIAL_NOTIFICATION_CONTACT_ICONS);
+        if (perContactIcons != null) {
+            perContactIcons.setOnPreferenceClickListener(p -> {
+                startActivity(new Intent(requireContext(), EssentialNotificationActivity.class)
+                        .putExtra(Constants.EXTRA_SCREEN,
+                                Constants.SCREEN_ESSENTIAL_CONTACT_ICONS));
                 return true;
             });
         }
@@ -151,8 +162,20 @@ public class EssentialNotificationFragment extends SettingsBasePreferenceFragmen
 
         Preference perAppIcons = findPreference(Constants.ESSENTIAL_NOTIFICATION_APP_ICONS);
         if (perAppIcons != null) updateEssentialAppIconsSummary(perAppIcons, prefs);
+        Preference perContactIcons = findPreference(Constants.ESSENTIAL_NOTIFICATION_CONTACT_ICONS);
+        if (perContactIcons != null) updateEssentialContactIconsSummary(perContactIcons, prefs);
         Preference essentialApps = findPreference(Constants.ESSENTIAL_NOTIFICATION_APPS);
         if (essentialApps != null) updateEssentialAppsSummary(essentialApps, prefs);
+    }
+
+    private void updateEssentialContactIconsSummary(Preference preference,
+            SharedPreferences prefs) {
+        int customCount = AnimationOverridesStore.getEssentialIconContacts(prefs).size();
+        preference.setSummary(customCount == 0
+                ? getString(R.string.glyph_essential_notification_contact_icons_summary)
+                : getResources().getQuantityString(
+                        R.plurals.essential_notification_contact_icons_selected,
+                        customCount, customCount));
     }
 
     private void updateEssentialAppIconsSummary(Preference preference, SharedPreferences prefs) {

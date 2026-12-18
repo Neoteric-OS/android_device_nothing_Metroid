@@ -26,12 +26,14 @@ import androidx.preference.SwitchPreferenceCompat;
 import com.android.settingslib.widget.SelectorWithWidgetPreference;
 import com.android.settingslib.widget.SettingsBasePreferenceFragment;
 
+import com.nothing.thirdparty.ui.AppIconLoader;
 import com.nothing.thirdparty.ui.DeleteableSelectorPreference;
 
 import com.nothing.thirdparty.NotificationsActivity;
 import com.nothing.thirdparty.services.GlyphNotificationService;
 import com.nothing.thirdparty.R;
 import com.nothing.thirdparty.constants.Constants;
+import com.nothing.thirdparty.manager.AnimationOverridesStore;
 import com.nothing.thirdparty.ui.GlyphMatrixPreviewView;
 import com.nothing.thirdparty.assets.GlyphAnimationAssets;
 import com.nothing.thirdparty.assets.GlyphComposerFile;
@@ -59,6 +61,7 @@ public class NotificationsFragment extends SettingsBasePreferenceFragment {
 
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService mAppLoadExecutor = Executors.newSingleThreadExecutor();
+    private AppIconLoader mIconLoader;
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
@@ -70,6 +73,10 @@ public class NotificationsFragment extends SettingsBasePreferenceFragment {
     public void onDestroy() {
         mMainHandler.removeCallbacksAndMessages(null);
         mAppLoadExecutor.shutdownNow();
+        if (mIconLoader != null) {
+            mIconLoader.shutdown();
+            mIconLoader = null;
+        }
         super.onDestroy();
     }
 
@@ -81,6 +88,7 @@ public class NotificationsFragment extends SettingsBasePreferenceFragment {
                 ? R.xml.glyph_app_picker_preferences
                 : R.xml.glyph_notifications_preferences, rootKey);
         if (mNotificationAppsScreen) {
+            mIconLoader = new AppIconLoader(requireContext());
             addNotificationAppPickerPreferences();
             return;
         }
@@ -89,7 +97,11 @@ public class NotificationsFragment extends SettingsBasePreferenceFragment {
                 true, enabled -> {
                     GlyphNotificationService.refresh(requireContext());
                 });
-        bindAppPicker(Constants.NOTIFICATION_ANIMATION_APPS);
+        bindSubScreen(Constants.NOTIFICATION_ANIMATION_APPS, Constants.SCREEN_NOTIFICATION_APPS);
+        bindSubScreen(Constants.NOTIFICATION_ANIMATION_APP_OVERRIDES,
+                Constants.SCREEN_NOTIFICATION_APP_ANIMATIONS);
+        bindSubScreen(Constants.NOTIFICATION_ANIMATION_CONTACT_OVERRIDES,
+                Constants.SCREEN_CONTACT_NOTIFICATION_ANIMATIONS);
         mPreviewNotificationAnimation = PreferenceManager.getDefaultSharedPreferences(requireContext())
                 .getString(Constants.NOTIFICATION_ANIMATION,
                         Constants.DEFAULT_NOTIFICATION_ANIMATION);
@@ -101,9 +113,17 @@ public class NotificationsFragment extends SettingsBasePreferenceFragment {
     @Override
     public void onResume() {
         super.onResume();
-        if (mPreview != null) renderNotificationAnimationPreview();
-        Preference notifApps = findPreference(Constants.NOTIFICATION_ANIMATION_APPS);
-        if (notifApps != null) updateNotificationAppsSummary(notifApps);
+        if (!mNotificationAppsScreen) {
+            addNotificationAnimationPreference();
+            if (mPreview != null) renderNotificationAnimationPreview();
+            Preference notifApps = findPreference(Constants.NOTIFICATION_ANIMATION_APPS);
+            if (notifApps != null) updateNotificationAppsSummary(notifApps);
+            Preference appOverrides = findPreference(Constants.NOTIFICATION_ANIMATION_APP_OVERRIDES);
+            if (appOverrides != null) updateAppAnimationsSummary(appOverrides);
+            Preference contactOverrides =
+                    findPreference(Constants.NOTIFICATION_ANIMATION_CONTACT_OVERRIDES);
+            if (contactOverrides != null) updateContactAnimationsSummary(contactOverrides);
+        }
     }
 
     @Override
@@ -112,11 +132,43 @@ public class NotificationsFragment extends SettingsBasePreferenceFragment {
         super.onPause();
     }
 
+    /** Returns all available notification animation options. */
+    public static List<CallsFragment.StyleOption> getNotificationStyleOptions(Context context) {
+        IconResourceLoader iconLoader = IconResourceLoader.getInstance(context);
+        iconLoader.initialize();
+
+        List<CallsFragment.StyleOption> options = new ArrayList<>();
+        options.add(new CallsFragment.StyleOption(Constants.ANIM_STYLE_STOCK, "Stock sweep"));
+
+        List<String> notificationResources = iconLoader.getNotificationResourceNames();
+        List<String> notificationLabels = iconLoader.getNotificationDisplayNames();
+        for (int i = 0; i < Math.min(notificationResources.size(), notificationLabels.size()); i++) {
+            options.add(new CallsFragment.StyleOption(
+                    notificationResources.get(i), notificationLabels.get(i)));
+        }
+
+        for (GlyphComposerFile.ImportedAnimation anim
+                : GlyphComposerFile.listAnimations(context,
+                        GlyphComposerFile.AnimType.NOTIFICATION)) {
+            options.add(new CallsFragment.StyleOption(anim.style, anim.name));
+        }
+        return options;
+    }
+
+    /** Resolves the display label for a notification animation value. */
+    public static String getNotificationStyleLabel(Context context, String value) {
+        String target = value == null ? Constants.DEFAULT_NOTIFICATION_ANIMATION : value;
+        List<CallsFragment.StyleOption> options = getNotificationStyleOptions(context);
+        for (CallsFragment.StyleOption option : options) {
+            if (option.value.equals(target)) {
+                return option.label;
+            }
+        }
+        return options.isEmpty() ? target : options.get(0).label;
+    }
+
     private void addNotificationAnimationPreference() {
         if (getPreferenceScreen() == null) return;
-
-        IconResourceLoader iconLoader = IconResourceLoader.getInstance(requireContext());
-        iconLoader.initialize();
 
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(requireContext());
         String selectedAnimation = prefs.getString(Constants.NOTIFICATION_ANIMATION,
@@ -127,30 +179,14 @@ public class NotificationsFragment extends SettingsBasePreferenceFragment {
         if (category == null) {
             category = new PreferenceCategory(requireContext());
             category.setKey("category_notification_animations");
-            category.setTitle("Notification animation");
+            category.setTitle(R.string.glyph_notification_animation_category);
             getPreferenceScreen().addPreference(category);
         }
         category.removeAll();
+        boolean mainEnabled = prefs.getBoolean(Constants.NOTIFICATION_ANIMATIONS_ENABLED, true);
+        category.setEnabled(mainEnabled);
 
-        // Build options
-        List<CallsFragment.StyleOption> options = new ArrayList<>();
-
-        // Stock option
-        options.add(new CallsFragment.StyleOption(Constants.ANIM_STYLE_STOCK, "Stock sweep"));
-
-        // Built-in notifications
-        List<String> notificationResources = iconLoader.getNotificationResourceNames();
-        List<String> notificationLabels = iconLoader.getNotificationDisplayNames();
-        for (int i = 0; i < notificationResources.size(); i++) {
-            options.add(new CallsFragment.StyleOption(notificationResources.get(i), notificationLabels.get(i)));
-        }
-
-        // Imported composer animations
-        for (GlyphComposerFile.ImportedAnimation anim
-                : GlyphComposerFile.listAnimations(requireContext(),
-                        GlyphComposerFile.AnimType.NOTIFICATION)) {
-            options.add(new CallsFragment.StyleOption(anim.style, anim.name));
-        }
+        List<CallsFragment.StyleOption> options = getNotificationStyleOptions(requireContext());
 
         boolean matched = false;
         for (CallsFragment.StyleOption option : options) {
@@ -162,6 +198,7 @@ public class NotificationsFragment extends SettingsBasePreferenceFragment {
         if (!matched && !options.isEmpty()) {
             selectedAnimation = options.get(0).value;
             prefs.edit().putString(Constants.NOTIFICATION_ANIMATION, selectedAnimation).apply();
+            mPreviewNotificationAnimation = selectedAnimation;
         }
 
         for (CallsFragment.StyleOption option : options) {
@@ -176,6 +213,7 @@ public class NotificationsFragment extends SettingsBasePreferenceFragment {
             pref.setKey("notif_anim_" + option.value);
             pref.setTitle(option.label);
             pref.setChecked(option.value.equals(selectedAnimation));
+            pref.setEnabled(mainEnabled);
             pref.setOnClickListener(clicked -> {
                 prefs.edit().putString(Constants.NOTIFICATION_ANIMATION, option.value).apply();
                 mPreviewNotificationAnimation = option.value;
@@ -186,6 +224,8 @@ public class NotificationsFragment extends SettingsBasePreferenceFragment {
                 pref.setExtraWidgetOnClickListener(v -> {
                     String deletedName = GlyphComposerFile.deleteAnimation(requireContext(),
                             option.value, GlyphComposerFile.AnimType.NOTIFICATION);
+                    AnimationOverridesStore.clearDeletedAnimation(
+                            prefs, option.value, GlyphComposerFile.AnimType.NOTIFICATION);
                     String toastMsg = deletedName != null
                             ? requireContext().getString(R.string.glyph_anim_import_deleted_with_name, deletedName)
                             : requireContext().getString(R.string.glyph_anim_import_deleted);
@@ -197,20 +237,52 @@ public class NotificationsFragment extends SettingsBasePreferenceFragment {
                                     Constants.DEFAULT_NOTIFICATION_ANIMATION);
                     mPreviewNotificationAnimation = currentAnim;
                     renderNotificationAnimationPreview();
+                    Preference appOverrides =
+                            findPreference(Constants.NOTIFICATION_ANIMATION_APP_OVERRIDES);
+                    if (appOverrides != null) updateAppAnimationsSummary(appOverrides);
+                    Preference contactOverrides =
+                            findPreference(Constants.NOTIFICATION_ANIMATION_CONTACT_OVERRIDES);
+                    if (contactOverrides != null) updateContactAnimationsSummary(contactOverrides);
                 });
             }
             category.addPreference(pref);
         }
     }
 
-    private void bindAppPicker(String key) {
+    private void bindSubScreen(String key, String screen) {
         Preference preference = findPreference(key);
         if (preference == null) return;
         preference.setOnPreferenceClickListener(p -> {
             startActivity(new Intent(requireContext(), NotificationsActivity.class)
-                    .putExtra(Constants.EXTRA_SCREEN, Constants.SCREEN_NOTIFICATION_APPS));
+                    .putExtra(Constants.EXTRA_SCREEN, screen));
             return true;
         });
+    }
+
+    private void updateAppAnimationsSummary(Preference preference) {
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(requireContext());
+        Set<String> customized = AnimationOverridesStore.getCustomizedNotificationApps(prefs);
+        int count = 0;
+        for (String pkg : customized) {
+            if (AnimationOverridesStore.isAppEnabledForNotificationAnimations(prefs, pkg)) {
+                count++;
+            }
+        }
+        preference.setSummary(count == 0
+                ? getString(R.string.glyph_notification_app_animations_summary)
+                : getResources().getQuantityString(
+                        R.plurals.glyph_notification_app_animations_selected,
+                        count, count));
+    }
+
+    private void updateContactAnimationsSummary(Preference preference) {
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(requireContext());
+        int count = AnimationOverridesStore.getNotificationOverrideContacts(prefs).size();
+        preference.setSummary(count == 0
+                ? getString(R.string.glyph_notification_contact_animations_summary)
+                : getResources().getQuantityString(
+                        R.plurals.glyph_contact_animations_selected,
+                        count, count));
     }
 
     private void updateNotificationAppsSummary(Preference preference) {
@@ -256,14 +328,17 @@ public class NotificationsFragment extends SettingsBasePreferenceFragment {
 
     private void addNotificationAppPickerPreferences() {
         PreferenceCategory category = findPreference(KEY_CATEGORY_APP_PICKER);
-        if (category == null) return;
+        AppIconLoader iconLoader = mIconLoader;
+        if (category == null || iconLoader == null) return;
         Context appContext = requireContext().getApplicationContext();
         mAppLoadExecutor.execute(() -> {
             List<GlyphPreferenceUtils.AppEntry> items =
-                    GlyphPreferenceUtils.loadLaunchableApps(appContext);
+                    GlyphPreferenceUtils.loadLaunchableAppInfos(
+                            appContext, iconLoader.getExecutor());
+            if (Thread.currentThread().isInterrupted()) return;
 
             mMainHandler.post(() -> {
-                if (!isAdded()) return;
+                if (!isAdded() || mIconLoader == null) return;
                 Context uiContext = requireContext();
                 SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(uiContext);
                 if (!prefs.contains(Constants.NOTIFICATION_ANIMATION_EXCLUDED_APPS)
@@ -287,12 +362,13 @@ public class NotificationsFragment extends SettingsBasePreferenceFragment {
                         Constants.NOTIFICATION_ANIMATION_EXCLUDED_APPS, Collections.emptySet()));
 
                 category.removeAll();
+                int preloadRemaining = AppIconLoader.INITIAL_PRELOAD_COUNT;
                 for (GlyphPreferenceUtils.AppEntry item : items) {
-                    SwitchPreferenceCompat pref = new SwitchPreferenceCompat(uiContext);
+                    SwitchPreferenceCompat pref = mIconLoader.createSwitchPreference(
+                            uiContext, item);
                     pref.setPersistent(false);
                     pref.setKey("notif_app_" + item.packageName);
                     pref.setTitle(item.label);
-                    pref.setIcon(item.icon);
                     pref.setChecked(!excludedSet.contains(item.packageName));
                     pref.setOnPreferenceChangeListener((p, newValue) -> {
                         boolean enabled = (Boolean) newValue;
@@ -306,6 +382,10 @@ public class NotificationsFragment extends SettingsBasePreferenceFragment {
                         return true;
                     });
                     category.addPreference(pref);
+                    if (preloadRemaining > 0) {
+                        mIconLoader.requestIcon(pref, item);
+                        preloadRemaining--;
+                    }
                 }
             });
         });
@@ -328,20 +408,26 @@ public class NotificationsFragment extends SettingsBasePreferenceFragment {
     }
 
     private void renderNotificationAnimationPreview() {
-        if (mPreview == null) return;
-        mPreview.stopAnimation();
+        renderNotificationPreview(requireContext(), mPreview, mPreviewNotificationAnimation);
+    }
 
-        if (mPreviewNotificationAnimation.startsWith(Constants.PREFIX_NOTIF)) {
-            int[][] frames = GlyphAnimationAssets.load(requireContext(), mPreviewNotificationAnimation);
+    /** Plays the given notification animation on the provided Matrix preview view. */
+    public static void renderNotificationPreview(Context context,
+            @Nullable GlyphMatrixPreviewView preview, @Nullable String animation) {
+        if (preview == null) return;
+        String resolved = animation == null ? Constants.DEFAULT_NOTIFICATION_ANIMATION : animation;
+        preview.stopAnimation();
+
+        if (resolved.startsWith(Constants.PREFIX_NOTIF)) {
+            int[][] frames = GlyphAnimationAssets.load(context, resolved);
             if (frames == null || frames.length == 0) {
                 frames = buildStockNotificationPreviewFrames();
             }
-            mPreview.playAnimation(frames,
-                    Constants.ANIM_STYLE_STOCK.equals(mPreviewNotificationAnimation) ? 80 : 100);
-        } else if (GlyphComposerFile.isComposerStyle(mPreviewNotificationAnimation)) {
-            // Use per-frame delays for composer animations
+            preview.playAnimation(frames,
+                    Constants.ANIM_STYLE_STOCK.equals(resolved) ? 80 : 100);
+        } else if (GlyphComposerFile.isComposerStyle(resolved)) {
             GlyphComposerFile.MatrixAnimation source = GlyphComposerFile.readMatrixAnimation(
-                    requireContext(), mPreviewNotificationAnimation, 7200);
+                    context, resolved, 7200);
             if (source != null && source.frameCount() > 0) {
                 int sourceCount = source.frameCount();
                 int stride = Math.max(1, (sourceCount + 899) / 900);
@@ -356,17 +442,17 @@ public class NotificationsFragment extends SettingsBasePreferenceFragment {
                     durationsMs[frame] = pendingUs / 1000;
                     pendingUs %= 1000;
                 }
-                mPreview.playAnimation(frames, durationsMs);
+                preview.playAnimation(frames, durationsMs);
             } else {
-                mPreview.clear();
+                preview.clear();
             }
         } else {
             int[][] frames = buildStockNotificationPreviewFrames();
-            mPreview.playAnimation(frames, 80);
+            preview.playAnimation(frames, 80);
         }
     }
 
-    private int[][] buildStockNotificationPreviewFrames() {
+    private static int[][] buildStockNotificationPreviewFrames() {
         int[][] frames = new int[8][Constants.CELLS];
         for (int frameIndex = 0; frameIndex < frames.length; frameIndex++) {
             int activeEnd = (frameIndex + 1) * 45;

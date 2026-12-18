@@ -20,12 +20,20 @@ import android.os.SystemClock;
 import android.provider.Settings;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
+import android.text.TextUtils;
+
+import androidx.preference.PreferenceManager;
 
 import com.nothing.thirdparty.GlyphService;
 import com.nothing.thirdparty.constants.Constants;
 import com.nothing.thirdparty.assets.GlyphAnimationAssets;
 import com.nothing.thirdparty.assets.GlyphComposerFile;
+import com.nothing.thirdparty.manager.AnimationOverridesStore;
+import com.nothing.thirdparty.manager.ContactAnimationMatcher;
 import com.nothing.thirdparty.render.GlyphMatrixUtils;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Handles incoming call animations on the Glyph Matrix.
@@ -36,13 +44,18 @@ public class GlyphCallService extends Service {
     private final int[] mFrameBuffer = GlyphMatrixUtils.allocateFrame();
     private SharedPreferences mPrefs;
     private ContentObserver mSettingsObserver;
+    private ContactAnimationMatcher mContactMatcher;
+    private ExecutorService mLookupExecutor;
     private volatile boolean mEnabled = false;
     private volatile boolean mPhoneRinging = false;
     private int mCallPulse = 0;
     private int mCallSubscriptionId = SubscriptionManager.INVALID_SUBSCRIPTION_ID;
+    private boolean mHasExplicitSubId = false;
+    private String mIncomingNumber;
+    private boolean mContactStyleMatched = false;
+    private int mRingGeneration = 0;
     private String mActiveCallStyle = Constants.DEFAULT_CALL_ANIMATION_STYLE;
     private GlyphComposerFile.MatrixAnimation mImportedCallAnimation;
-    private int mImportedCallSubscriptionId = SubscriptionManager.INVALID_SUBSCRIPTION_ID;
     private String mImportedCallStyle;
     private long mNextCallFrameTime;
     private long mComposerFrameRemainderUs;
@@ -54,33 +67,120 @@ public class GlyphCallService extends Service {
     private final BroadcastReceiver mPhoneStateReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            if (!TelephonyManager.ACTION_PHONE_STATE_CHANGED.equals(intent.getAction())) return;
+            String action = intent.getAction();
+            boolean isGlobalAction = TelephonyManager.ACTION_PHONE_STATE_CHANGED.equals(action);
+            boolean isSubAction = Constants.ACTION_SUBSCRIPTION_PHONE_STATE_CHANGED.equals(action);
+            if (!isGlobalAction && !isSubAction) return;
 
             String state = intent.getStringExtra(TelephonyManager.EXTRA_STATE);
+            int intentSubId = intent.getIntExtra(SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX,
+                    SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+
             if (TelephonyManager.EXTRA_STATE_RINGING.equals(state)) {
-                mPhoneRinging = true;
-                if (mEnabled) {
-                    GlyphService.requestAnimation(GlyphService.AnimationType.CALL);
+                if (intentSubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                    mCallSubscriptionId = intentSubId;
+                    mHasExplicitSubId = true;
+                } else if (!mHasExplicitSubId) {
+                    mCallSubscriptionId = SubscriptionManager.getDefaultVoiceSubscriptionId();
                 }
-                mCallSubscriptionId = intent.getIntExtra(SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX,
-                        SubscriptionManager.getDefaultVoiceSubscriptionId());
-                mActiveCallStyle = mPrefs.getString(
-                        Constants.CALL_ANIMATION_SUB_PREFIX + mCallSubscriptionId,
-                        Constants.DEFAULT_CALL_ANIMATION_STYLE);
-                mCallPulse = 0;
-                mImportedCallAnimation = null;
-                mImportedCallStyle = null;
-                mNextCallFrameTime = SystemClock.uptimeMillis();
-                mComposerFrameRemainderUs = 0;
-                mHandler.removeCallbacks(mCallAnimation);
-                mHandler.post(mCallAnimation);
+
+                String incoming = intent.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER);
+                boolean newNumberArrived = false;
+                if (!TextUtils.isEmpty(incoming) && !incoming.equals(mIncomingNumber)) {
+                    mIncomingNumber = incoming;
+                    newNumberArrived = true;
+                }
+
+                String contactStyle = mContactMatcher != null && !TextUtils.isEmpty(mIncomingNumber)
+                        ? mContactMatcher.matchCallAnimation(mIncomingNumber)
+                        : null;
+                boolean matchedContact = AnimationOverridesStore.isAnimationUsable(
+                        GlyphCallService.this, contactStyle);
+                String targetStyle;
+                if (matchedContact) {
+                    mContactStyleMatched = true;
+                    targetStyle = contactStyle;
+                } else if (mContactStyleMatched) {
+                    // Keep the already-matched contact style when a duplicate broadcast arrives
+                    // without EXTRA_INCOMING_NUMBER.
+                    targetStyle = mActiveCallStyle;
+                } else {
+                    targetStyle = getSimCallStyle(mCallSubscriptionId);
+                }
+
+                if (!mPhoneRinging) {
+                    mPhoneRinging = true;
+                    mRingGeneration++;
+                    if (mEnabled) {
+                        GlyphService.requestAnimation(GlyphService.AnimationType.CALL);
+                    }
+                    applyActiveCallStyle(targetStyle);
+                } else if (!targetStyle.equals(mActiveCallStyle)) {
+                    applyActiveCallStyle(targetStyle);
+                }
+
+                if ((newNumberArrived || !mContactStyleMatched)
+                        && !matchedContact
+                        && !TextUtils.isEmpty(mIncomingNumber)
+                        && AnimationOverridesStore.hasAnyCallOverrides(mPrefs)) {
+                    scheduleDirectContactLookup(mIncomingNumber, mRingGeneration);
+                }
             } else {
-                mPhoneRinging = false;
-                mHandler.removeCallbacks(mCallAnimation);
-                GlyphService.releaseAnimation(GlyphService.AnimationType.CALL);
+                if (!isGlobalAction && mHasExplicitSubId
+                        && intentSubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID
+                        && intentSubId != mCallSubscriptionId) {
+                    return;
+                }
+                stopRinging();
             }
         }
     };
+
+    private String getSimCallStyle(int subId) {
+        String style = mPrefs.getString(
+                Constants.CALL_ANIMATION_SUB_PREFIX + subId,
+                Constants.DEFAULT_CALL_ANIMATION_STYLE);
+        return AnimationOverridesStore.isAnimationUsable(this, style)
+                ? style : Constants.DEFAULT_CALL_ANIMATION_STYLE;
+    }
+
+    private void applyActiveCallStyle(String style) {
+        mActiveCallStyle = style == null ? Constants.DEFAULT_CALL_ANIMATION_STYLE : style;
+        mCallPulse = 0;
+        mImportedCallAnimation = null;
+        mImportedCallStyle = null;
+        mNextCallFrameTime = SystemClock.uptimeMillis();
+        mComposerFrameRemainderUs = 0;
+        mHandler.removeCallbacks(mCallAnimation);
+        mHandler.post(mCallAnimation);
+    }
+
+    private void stopRinging() {
+        mPhoneRinging = false;
+        mHasExplicitSubId = false;
+        mIncomingNumber = null;
+        mContactStyleMatched = false;
+        mRingGeneration++;
+        mHandler.removeCallbacks(mCallAnimation);
+        GlyphService.releaseAnimation(GlyphService.AnimationType.CALL);
+    }
+
+    private void scheduleDirectContactLookup(String incomingNumber, int generation) {
+        ExecutorService executor = mLookupExecutor;
+        ContactAnimationMatcher matcher = mContactMatcher;
+        if (executor == null || executor.isShutdown() || matcher == null) return;
+        executor.execute(() -> {
+            String resolved = matcher.matchCallAnimationDirect(incomingNumber);
+            if (!AnimationOverridesStore.isAnimationUsable(this, resolved)) return;
+            mHandler.post(() -> {
+                if (!mPhoneRinging || generation != mRingGeneration) return;
+                mContactStyleMatched = true;
+                if (!resolved.equals(mActiveCallStyle)) {
+                    applyActiveCallStyle(resolved);
+                }
+            });
+        });
+    }
 
     private final Runnable mCallAnimation = new Runnable() {
         @Override
@@ -119,9 +219,14 @@ public class GlyphCallService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        mPrefs = getSharedPreferences(getPackageName() + "_preferences", MODE_PRIVATE);
+        mPrefs = PreferenceManager.getDefaultSharedPreferences(this);
+        mLookupExecutor = Executors.newSingleThreadExecutor();
+        mContactMatcher = new ContactAnimationMatcher(this);
+        mContactMatcher.start();
 
-        IntentFilter filter = new IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED);
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(TelephonyManager.ACTION_PHONE_STATE_CHANGED);
+        filter.addAction(Constants.ACTION_SUBSCRIPTION_PHONE_STATE_CHANGED);
         registerReceiver(mPhoneStateReceiver, filter);
 
         mSettingsObserver = new ContentObserver(mHandler) {
@@ -144,8 +249,7 @@ public class GlyphCallService extends Service {
         if (!mEnabled) {
             mHandler.removeCallbacks(mCallAnimation);
             if (mPhoneRinging) {
-                mPhoneRinging = false;
-                GlyphService.releaseAnimation(GlyphService.AnimationType.CALL);
+                stopRinging();
             }
         }
     }
@@ -158,9 +262,16 @@ public class GlyphCallService extends Service {
             mSettingsObserver = null;
         }
         try { unregisterReceiver(mPhoneStateReceiver); } catch (Exception ignored) {}
+        if (mContactMatcher != null) {
+            mContactMatcher.stop();
+            mContactMatcher = null;
+        }
+        if (mLookupExecutor != null) {
+            mLookupExecutor.shutdownNow();
+            mLookupExecutor = null;
+        }
         if (mPhoneRinging) {
-            mPhoneRinging = false;
-            GlyphService.releaseAnimation(GlyphService.AnimationType.CALL);
+            stopRinging();
         }
         super.onDestroy();
     }
@@ -249,11 +360,9 @@ public class GlyphCallService extends Service {
 
     private GlyphComposerFile.MatrixAnimation getImportedCallAnimation() {
         if (mImportedCallAnimation != null
-                && mImportedCallSubscriptionId == mCallSubscriptionId
                 && mActiveCallStyle.equals(mImportedCallStyle)) {
             return mImportedCallAnimation;
         }
-        mImportedCallSubscriptionId = mCallSubscriptionId;
         mImportedCallStyle = mActiveCallStyle;
         mComposerFrameRemainderUs = 0;
         mImportedCallAnimation = GlyphComposerFile.readMatrixAnimation(

@@ -21,6 +21,7 @@ import com.android.settingslib.widget.SettingsBasePreferenceFragment;
 
 import com.nothing.thirdparty.R;
 import com.nothing.thirdparty.services.GlyphNotificationService;
+import com.nothing.thirdparty.ui.AppIconLoader;
 import com.nothing.thirdparty.ui.GlyphPreferenceUtils;
 
 import java.util.Collections;
@@ -39,6 +40,7 @@ public class EssentialAppsPickerFragment extends SettingsBasePreferenceFragment 
 
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService mExecutor = Executors.newSingleThreadExecutor();
+    private AppIconLoader mIconLoader;
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
@@ -49,6 +51,7 @@ public class EssentialAppsPickerFragment extends SettingsBasePreferenceFragment 
     @Override
     public void onCreatePreferences(@Nullable Bundle state, @Nullable String rootKey) {
         setPreferencesFromResource(R.xml.glyph_app_picker_preferences, rootKey);
+        mIconLoader = new AppIconLoader(requireContext());
         loadApps();
     }
 
@@ -56,31 +59,39 @@ public class EssentialAppsPickerFragment extends SettingsBasePreferenceFragment 
     public void onDestroy() {
         mMainHandler.removeCallbacksAndMessages(null);
         mExecutor.shutdownNow();
+        if (mIconLoader != null) {
+            mIconLoader.shutdown();
+            mIconLoader = null;
+        }
         super.onDestroy();
     }
 
     private void loadApps() {
         PreferenceCategory category = findPreference(KEY_CATEGORY_APP_PICKER);
-        if (category == null) return;
+        AppIconLoader iconLoader = mIconLoader;
+        if (category == null || iconLoader == null) return;
         Context appContext = requireContext().getApplicationContext();
         mExecutor.execute(() -> {
             List<GlyphPreferenceUtils.AppEntry> items =
-                    GlyphPreferenceUtils.loadLaunchableApps(appContext);
+                    GlyphPreferenceUtils.loadLaunchableAppInfos(
+                            appContext, iconLoader.getExecutor());
+            if (Thread.currentThread().isInterrupted()) return;
 
             mMainHandler.post(() -> {
-                if (!isAdded()) return;
+                if (!isAdded() || mIconLoader == null) return;
                 Context uiContext = requireContext();
                 SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(uiContext);
                 Set<String> essentialSet = new HashSet<>(prefs.getStringSet(
                         GlyphNotificationService.PREF_ESSENTIAL_APPS, Collections.emptySet()));
 
                 category.removeAll();
+                int preloadRemaining = AppIconLoader.INITIAL_PRELOAD_COUNT;
                 for (GlyphPreferenceUtils.AppEntry item : items) {
-                    SwitchPreferenceCompat pref = new SwitchPreferenceCompat(uiContext);
+                    SwitchPreferenceCompat pref = mIconLoader.createSwitchPreference(
+                            uiContext, item);
                     pref.setPersistent(false);
                     pref.setKey("essential_app_" + item.packageName);
                     pref.setTitle(item.label);
-                    pref.setIcon(item.icon);
                     pref.setChecked(essentialSet.contains(item.packageName));
                     pref.setOnPreferenceChangeListener((p, newValue) -> {
                         boolean enabled = (Boolean) newValue;
@@ -95,6 +106,10 @@ public class EssentialAppsPickerFragment extends SettingsBasePreferenceFragment 
                         return true;
                     });
                     category.addPreference(pref);
+                    if (preloadRemaining > 0) {
+                        mIconLoader.requestIcon(pref, item);
+                        preloadRemaining--;
+                    }
                 }
             });
         });

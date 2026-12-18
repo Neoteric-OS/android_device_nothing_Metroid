@@ -22,6 +22,7 @@ import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ImageSpan;
 
+import androidx.annotation.Nullable;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceManager;
@@ -39,9 +40,14 @@ import com.nothing.thirdparty.ui.GlyphMatrixPreviewView;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * Common helpers shared by the Glyph Matrix preference fragments.
@@ -82,12 +88,21 @@ public final class GlyphPreferenceUtils {
     public static final class AppEntry {
         public final String packageName;
         public final CharSequence label;
+        @Nullable
         public final Drawable icon;
+        @Nullable
+        public final ResolveInfo resolveInfo;
 
-        public AppEntry(String packageName, CharSequence label, Drawable icon) {
+        public AppEntry(String packageName, CharSequence label, @Nullable Drawable icon) {
+            this(packageName, label, icon, null);
+        }
+
+        public AppEntry(String packageName, CharSequence label, @Nullable Drawable icon,
+                @Nullable ResolveInfo resolveInfo) {
             this.packageName = packageName;
             this.label = label;
             this.icon = icon;
+            this.resolveInfo = resolveInfo;
         }
     }
 
@@ -228,12 +243,17 @@ public final class GlyphPreferenceUtils {
     }
 
     /**
-     * Loads launchable third-party apps, sorted case-insensitively by label.
+     * Loads launchable app metadata (package name, label, and launcher {@link ResolveInfo})
+     * sorted case-insensitively by label, without decoding app icons up front.
+     *
+     * <p>When {@code labelExecutor} is provided, label lookups are fanned out across its worker
+     * pool to speed up cold-cache APK resource reads.
      */
-    public static List<AppEntry> loadLaunchableApps(Context context) {
+    public static List<AppEntry> loadLaunchableAppInfos(Context context,
+            @Nullable ExecutorService labelExecutor) {
         PackageManager pm = context.getPackageManager();
         Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-        Map<String, ResolveInfo> byPackage = new TreeMap<>();
+        Map<String, ResolveInfo> byPackage = new LinkedHashMap<>();
         for (ResolveInfo info : pm.queryIntentActivities(launcher, 0)) {
             if (info.activityInfo == null) continue;
             String packageName = info.activityInfo.packageName;
@@ -241,23 +261,103 @@ public final class GlyphPreferenceUtils {
             byPackage.putIfAbsent(packageName, info);
         }
 
-        List<AppEntry> items = new ArrayList<>(byPackage.size());
-        int iconSize = Math.max(48,
-                Math.round(40f * context.getResources().getDisplayMetrics().density));
-        for (Map.Entry<String, ResolveInfo> entry : byPackage.entrySet()) {
-            String packageName = entry.getKey();
-            ResolveInfo info = entry.getValue();
-            CharSequence label = info.loadLabel(pm);
-            Drawable icon;
-            try {
-                icon = rasterizeAppIcon(context, info.loadIcon(pm), iconSize);
-            } catch (Exception ignored) {
-                icon = context.getDrawable(android.R.drawable.sym_def_app_icon);
-            }
-            items.add(new AppEntry(packageName, label == null ? packageName : label, icon));
+        List<Map.Entry<String, ResolveInfo>> entries = new ArrayList<>(byPackage.entrySet());
+        List<AppEntry> items;
+        if (labelExecutor != null && !labelExecutor.isShutdown() && entries.size() > 16) {
+            items = loadLabelsInParallel(pm, entries, labelExecutor);
+        } else {
+            items = loadLabelsSequentially(pm, entries);
         }
         items.sort((first, second) -> String.CASE_INSENSITIVE_ORDER.compare(
                 first.label.toString(), second.label.toString()));
+        return items;
+    }
+
+    private static List<AppEntry> loadLabelsSequentially(PackageManager pm,
+            List<Map.Entry<String, ResolveInfo>> entries) {
+        List<AppEntry> items = new ArrayList<>(entries.size());
+        for (Map.Entry<String, ResolveInfo> entry : entries) {
+            if (Thread.currentThread().isInterrupted()) {
+                return Collections.emptyList();
+            }
+            String packageName = entry.getKey();
+            ResolveInfo info = entry.getValue();
+            CharSequence label = info.loadLabel(pm);
+            items.add(new AppEntry(packageName, label == null ? packageName : label, null, info));
+        }
+        return items;
+    }
+
+    private static List<AppEntry> loadLabelsInParallel(PackageManager pm,
+            List<Map.Entry<String, ResolveInfo>> entries, ExecutorService executor) {
+        int total = entries.size();
+        int chunks = Math.min(4, Math.max(1, (total + 15) / 16));
+        int chunkSize = (total + chunks - 1) / chunks;
+        List<Future<List<AppEntry>>> futures = new ArrayList<>(chunks);
+
+        for (int start = 0; start < total; start += chunkSize) {
+            int from = start;
+            int to = Math.min(total, start + chunkSize);
+            try {
+                futures.add(executor.submit(() -> {
+                    List<AppEntry> part = new ArrayList<>(to - from);
+                    for (int i = from; i < to; i++) {
+                        if (Thread.currentThread().isInterrupted()) {
+                            return Collections.emptyList();
+                        }
+                        Map.Entry<String, ResolveInfo> entry = entries.get(i);
+                        String packageName = entry.getKey();
+                        ResolveInfo info = entry.getValue();
+                        CharSequence label = info.loadLabel(pm);
+                        part.add(new AppEntry(packageName, label == null ? packageName : label,
+                                null, info));
+                    }
+                    return part;
+                }));
+            } catch (RejectedExecutionException e) {
+                for (Future<List<AppEntry>> f : futures) f.cancel(true);
+                return Collections.emptyList();
+            }
+        }
+
+        List<AppEntry> items = new ArrayList<>(total);
+        for (Future<List<AppEntry>> future : futures) {
+            try {
+                items.addAll(future.get());
+            } catch (InterruptedException e) {
+                for (Future<List<AppEntry>> f : futures) f.cancel(true);
+                Thread.currentThread().interrupt();
+                return Collections.emptyList();
+            } catch (ExecutionException ignored) {
+                // Skip failed chunk rather than crashing the UI loader.
+            }
+        }
+        return items;
+    }
+
+    /**
+     * Loads launchable third-party apps with eagerly rasterized icons, sorted
+     * case-insensitively by label.
+     */
+    public static List<AppEntry> loadLaunchableApps(Context context) {
+        PackageManager pm = context.getPackageManager();
+        List<AppEntry> infos = loadLaunchableAppInfos(context, null);
+        List<AppEntry> items = new ArrayList<>(infos.size());
+        int iconSize = Math.max(48,
+                Math.round(40f * context.getResources().getDisplayMetrics().density));
+        for (AppEntry info : infos) {
+            Drawable icon;
+            try {
+                icon = rasterizeAppIcon(context,
+                        info.resolveInfo != null ? info.resolveInfo.loadIcon(pm) : null, iconSize);
+            } catch (Exception ignored) {
+                icon = context.getDrawable(android.R.drawable.sym_def_app_icon);
+            }
+            if (icon == null) {
+                icon = context.getDrawable(android.R.drawable.sym_def_app_icon);
+            }
+            items.add(new AppEntry(info.packageName, info.label, icon, info.resolveInfo));
+        }
         return items;
     }
 

@@ -15,5 +15,6 @@
         <permission name="android.permission.CONTROL_DEVICE_LIGHTS" />
         <permission name="android.permission.WATCH_APPOPS" />
         <permission name="android.permission.GET_APP_OPS_STATS" />
+        <permission name="android.permission.READ_PRIVILEGED_PHONE_STATE" />
     </privapp-permissions>
 </permissions>

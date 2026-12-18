@@ -58,6 +58,9 @@ public final class Constants {
     /** Essential notification icon overrides - EssentialNotificationFragment, GlyphNotificationService */
     public static final String ESSENTIAL_NOTIFICATION_ICON = "glyph_essential_notification_icon";
     public static final String ESSENTIAL_NOTIFICATION_ICON_APP_PREFIX = "glyph_essential_notification_icon_app_";
+    public static final String ESSENTIAL_NOTIFICATION_CONTACT_ICONS = "glyph_essential_notification_contact_icons";
+    public static final String ESSENTIAL_NOTIFICATION_CONTACTS = "glyph_essential_notification_contacts";
+    public static final String ESSENTIAL_NOTIFICATION_CONTACT_ICON_PREFIX = "glyph_essential_notification_contact_icon_";
 
     /** Essential notification app icons screen - GlyphMatrixSettingsFragment, EssentialNotificationFragment */
     public static final String ESSENTIAL_NOTIFICATION_APP_ICONS = "glyph_essential_notification_app_icons";
@@ -68,13 +71,24 @@ public final class Constants {
     public static final String NOTIFICATION_ANIMATION = "glyph_notification_animation";
     public static final String NOTIFICATION_ANIMATION_APPS = "glyph_notification_animation_apps";
     public static final String NOTIFICATION_ANIMATION_EXCLUDED_APPS = "glyph_notification_animation_excluded_apps";
+    public static final String NOTIFICATION_ANIMATION_APP_OVERRIDES = "glyph_notification_app_animations";
+    public static final String NOTIFICATION_ANIMATION_APP_PREFIX = "glyph_notification_animation_app_";
+    public static final String NOTIFICATION_ANIMATION_CONTACT_OVERRIDES = "glyph_notification_contact_animations";
+    public static final String NOTIFICATION_ANIMATION_CONTACTS = "glyph_notification_animation_contacts";
+    public static final String NOTIFICATION_ANIMATION_CONTACT_PREFIX = "glyph_notification_animation_contact_";
 
     /** Preview preference key - GlyphMatrixSettingsFragment, CallsFragment, NotificationsFragment, EssentialNotificationFragment */
     public static final String PREF_GLYPH_PREVIEW = "pref_glyph_preview";
 
-    /** Per-SIM call animation style and per-import display name keys. */
+    /** Per-SIM and per-contact call animation keys and per-import display name keys. */
     public static final String CALL_ANIMATION_SUB_PREFIX = "glyph_call_animation_sub_";
     public static final String CALL_ANIMATION_NAME_PREFIX = "glyph_call_animation_name_";
+    public static final String CALL_ANIMATION_CONTACT_OVERRIDES = "glyph_call_contact_animations";
+    public static final String CALL_ANIMATION_CONTACTS = "glyph_call_animation_contacts";
+    public static final String CALL_ANIMATION_CONTACT_PREFIX = "glyph_call_animation_contact_";
+
+    /** Cached contact display name fallback keyed by ContactsContract.Contacts.LOOKUP_KEY. */
+    public static final String CONTACT_DISPLAY_NAME_PREFIX = "glyph_contact_display_name_";
 
     /** Preference keys used by GlyphMatrixSettingsFragment (not shared outside fragment) */
     public static final String KEY_GLYPH_MATRIX_MAIN_SWITCH = "glyph_matrix_main_switch";
@@ -99,6 +113,9 @@ public final class Constants {
     public static final String ACTION_NOTHING_TOUCH_EVENT = "nothing.touch.event";
     public static final String ACTION_GLYPH_TOUCH_BUTTON = "com.nothing.thirdparty.ACTION_GLYPH_TOUCH_BUTTON";
     public static final String ACTION_VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION";
+    /** Subscription-scoped phone state broadcast carrying subId and incoming number. */
+    public static final String ACTION_SUBSCRIPTION_PHONE_STATE_CHANGED =
+            "android.intent.action.SUBSCRIPTION_PHONE_STATE";
     /** Glyph torch QS tile -> GlyphService */
     public static final String ACTION_SET_GLYPH_TORCH = "com.nothing.thirdparty.SET_GLYPH_TORCH";
     /** BootReceiver -> GlyphService to ensure configured Always-On toy starts after boot */
@@ -115,6 +132,10 @@ public final class Constants {
     public static final String EXTRA_CALL_CARRIER = "call_carrier";
     public static final String EXTRA_ESSENTIAL_PACKAGE = "essential_package";
     public static final String EXTRA_ESSENTIAL_APP_NAME = "essential_app_name";
+    public static final String EXTRA_NOTIFICATION_PACKAGE = "notification_package";
+    public static final String EXTRA_NOTIFICATION_APP_NAME = "notification_app_name";
+    public static final String EXTRA_CONTACT_LOOKUP_KEY = "contact_lookup_key";
+    public static final String EXTRA_CONTACT_NAME = "contact_name";
 
     /** GlyphTouchButtonManager <-> toy services */
     public static final int KEYCODE_AW9380X = 251;
@@ -133,7 +154,15 @@ public final class Constants {
     public static final String SCREEN_NOTIFICATIONS = "notifications";
     public static final String SCREEN_ESSENTIAL_APP_ICONS = "essential_app_icons";
     public static final String SCREEN_ESSENTIAL_APP_ICON_PICKER = "essential_app_icon_picker";
+    public static final String SCREEN_ESSENTIAL_CONTACT_ICONS = "essential_contact_icons";
+    public static final String SCREEN_ESSENTIAL_CONTACT_ICON_PICKER = "essential_contact_icon_picker";
     public static final String SCREEN_NOTIFICATION_APPS = "notification_apps";
+    public static final String SCREEN_NOTIFICATION_APP_ANIMATIONS = "notification_app_animations";
+    public static final String SCREEN_NOTIFICATION_APP_ANIMATION_PICKER = "notification_app_animation_picker";
+    public static final String SCREEN_CONTACT_NOTIFICATION_ANIMATIONS = "contact_notification_animations";
+    public static final String SCREEN_CONTACT_NOTIFICATION_ANIMATION_PICKER = "contact_notification_animation_picker";
+    public static final String SCREEN_CONTACT_CALL_ANIMATIONS = "contact_call_animations";
+    public static final String SCREEN_CONTACT_CALL_ANIMATION_PICKER = "contact_call_animation_picker";
     public static final String SCREEN_ESSENTIAL_APPS = "essential_apps";
 
     // =========================================================================

@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.telephony.SubscriptionManager;
+import android.text.TextUtils;
 import android.view.View;
 import android.widget.Toast;
 
@@ -23,6 +24,7 @@ import com.nothing.thirdparty.ui.DeleteableSelectorPreference;
 
 import com.nothing.thirdparty.R;
 import com.nothing.thirdparty.constants.Constants;
+import com.nothing.thirdparty.manager.AnimationOverridesStore;
 import com.nothing.thirdparty.ui.GlyphMatrixPreviewView;
 import com.nothing.thirdparty.assets.GlyphAnimationAssets;
 import com.nothing.thirdparty.assets.GlyphComposerFile;
@@ -39,6 +41,8 @@ import java.util.List;
  */
 public class CallsFragment extends SettingsBasePreferenceFragment {
     private static final String KEY_CATEGORY_CALLS = "category_calls";
+    private static final String KEY_CALL_STYLE_DEFAULT = "call_style_default";
+    private static final String KEY_CALL_STYLE_PREFIX = "call_style_";
 
     /** Represents a selectable call animation style for a SIM. */
     public static final class StyleOption {
@@ -71,6 +75,9 @@ public class CallsFragment extends SettingsBasePreferenceFragment {
 
     private GlyphMatrixPreviewView mPreview;
     private int mSubscriptionId = SubscriptionManager.INVALID_SUBSCRIPTION_ID;
+    private String mContactLookupKey;
+    private String mContactName;
+    private boolean mContactMode;
     private String mPreviewCall = Constants.DEFAULT_CALL_ANIMATION_STYLE;
     private final List<SelectorWithWidgetPreference> mStylePreferences = new ArrayList<>();
 
@@ -86,6 +93,11 @@ public class CallsFragment extends SettingsBasePreferenceFragment {
         mSubscriptionId = requireActivity().getIntent().getIntExtra(
                 Constants.EXTRA_CALL_SUB_ID,
                 SubscriptionManager.getDefaultVoiceSubscriptionId());
+        mContactLookupKey = requireActivity().getIntent()
+                .getStringExtra(Constants.EXTRA_CONTACT_LOOKUP_KEY);
+        mContactName = requireActivity().getIntent()
+                .getStringExtra(Constants.EXTRA_CONTACT_NAME);
+        mContactMode = !TextUtils.isEmpty(mContactLookupKey);
         mPreview = GlyphPreferenceUtils.bindPreview(this);
         populateStyleOptions(findPreference(KEY_CATEGORY_CALLS));
     }
@@ -94,9 +106,19 @@ public class CallsFragment extends SettingsBasePreferenceFragment {
     public void onResume() {
         super.onResume();
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(requireContext());
-        mPreviewCall = prefs.getString(Constants.CALL_ANIMATION_SUB_PREFIX + mSubscriptionId,
-                Constants.DEFAULT_CALL_ANIMATION_STYLE);
-        updateSelectionState(mPreviewCall);
+        if (mContactMode) {
+            String overrideStyle = AnimationOverridesStore.getContactCallAnimation(
+                    prefs, mContactLookupKey);
+            updateSelectionState(overrideStyle);
+            mPreviewCall = overrideStyle != null
+                    ? overrideStyle
+                    : prefs.getString(Constants.CALL_ANIMATION_SUB_PREFIX + mSubscriptionId,
+                            Constants.DEFAULT_CALL_ANIMATION_STYLE);
+        } else {
+            mPreviewCall = prefs.getString(Constants.CALL_ANIMATION_SUB_PREFIX + mSubscriptionId,
+                    Constants.DEFAULT_CALL_ANIMATION_STYLE);
+            updateSelectionState(mPreviewCall);
+        }
         if (mPreview != null) renderPreview(mPreviewCall);
     }
 
@@ -146,22 +168,46 @@ public class CallsFragment extends SettingsBasePreferenceFragment {
         mStylePreferences.clear();
 
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(requireContext());
-        String selectedStyle = prefs.getString(
+        List<StyleOption> options = getCallStyleOptions(requireContext(), mSubscriptionId);
+        String simDefaultStyle = prefs.getString(
                 Constants.CALL_ANIMATION_SUB_PREFIX + mSubscriptionId,
                 Constants.DEFAULT_CALL_ANIMATION_STYLE);
-        List<StyleOption> options = getCallStyleOptions(requireContext(), mSubscriptionId);
-        boolean matched = false;
-        for (StyleOption option : options) {
-            if (option.value.equals(selectedStyle)) {
-                matched = true;
-                break;
+
+        String selectedStyle;
+        if (mContactMode) {
+            selectedStyle = AnimationOverridesStore.getContactCallAnimation(
+                    prefs, mContactLookupKey);
+            if (selectedStyle != null && !containsOption(options, selectedStyle)) {
+                AnimationOverridesStore.clearContactCallAnimation(prefs, mContactLookupKey);
+                selectedStyle = null;
             }
+            mPreviewCall = selectedStyle != null ? selectedStyle : simDefaultStyle;
+
+            SelectorWithWidgetPreference defaultPref =
+                    new SelectorWithWidgetPreference(requireContext());
+            defaultPref.setPersistent(false);
+            defaultPref.setKey(KEY_CALL_STYLE_DEFAULT);
+            defaultPref.setTitle(R.string.glyph_call_contact_animation_default_option);
+            defaultPref.setChecked(selectedStyle == null);
+            defaultPref.setOnClickListener(clicked -> {
+                AnimationOverridesStore.clearContactCallAnimation(prefs, mContactLookupKey);
+                updateSelectionState(null);
+                renderPreview(prefs.getString(
+                        Constants.CALL_ANIMATION_SUB_PREFIX + mSubscriptionId,
+                        Constants.DEFAULT_CALL_ANIMATION_STYLE));
+            });
+            mStylePreferences.add(defaultPref);
+            category.addPreference(defaultPref);
+        } else {
+            selectedStyle = simDefaultStyle;
+            if (!containsOption(options, selectedStyle) && !options.isEmpty()) {
+                selectedStyle = options.get(0).value;
+                prefs.edit().putString(
+                        Constants.CALL_ANIMATION_SUB_PREFIX + mSubscriptionId,
+                        selectedStyle).apply();
+            }
+            mPreviewCall = selectedStyle;
         }
-        if (!matched && !options.isEmpty()) {
-            selectedStyle = options.get(0).value;
-            prefs.edit().putString(Constants.CALL_ANIMATION_SUB_PREFIX + mSubscriptionId, selectedStyle).apply();
-        }
-        mPreviewCall = selectedStyle;
 
         for (StyleOption option : options) {
             boolean isImported = option.value.startsWith(Constants.ANIM_STYLE_COMPOSER_PREFIX);
@@ -172,13 +218,18 @@ public class CallsFragment extends SettingsBasePreferenceFragment {
                 pref = new SelectorWithWidgetPreference(requireContext());
             }
             pref.setPersistent(false);
-            pref.setKey("call_style_" + option.value);
+            pref.setKey(KEY_CALL_STYLE_PREFIX + option.value);
             pref.setTitle(option.label);
             pref.setChecked(option.value.equals(selectedStyle));
             pref.setOnClickListener(clicked -> {
-                prefs.edit().putString(
-                        Constants.CALL_ANIMATION_SUB_PREFIX + mSubscriptionId,
-                        option.value).apply();
+                if (mContactMode) {
+                    AnimationOverridesStore.setContactCallAnimation(
+                            prefs, mContactLookupKey, mContactName, option.value);
+                } else {
+                    prefs.edit().putString(
+                            Constants.CALL_ANIMATION_SUB_PREFIX + mSubscriptionId,
+                            option.value).apply();
+                }
                 updateSelectionState(option.value);
                 renderPreview(option.value);
             });
@@ -186,16 +237,14 @@ public class CallsFragment extends SettingsBasePreferenceFragment {
                 pref.setExtraWidgetOnClickListener(v -> {
                     String deletedName = GlyphComposerFile.deleteAnimation(requireContext(),
                             option.value, GlyphComposerFile.AnimType.CALL);
+                    AnimationOverridesStore.clearDeletedAnimation(
+                            prefs, option.value, GlyphComposerFile.AnimType.CALL);
                     String toastMsg = deletedName != null
                             ? requireContext().getString(R.string.glyph_anim_import_deleted_with_name, deletedName)
                             : requireContext().getString(R.string.glyph_anim_import_deleted);
                     Toast.makeText(requireContext(), toastMsg, Toast.LENGTH_SHORT).show();
                     populateStyleOptions(category);
-                    // After rebuild, get the newly selected style (populateStyleOptions updates prefs if needed)
-                    String currentStyle = PreferenceManager.getDefaultSharedPreferences(requireContext())
-                            .getString(Constants.CALL_ANIMATION_SUB_PREFIX + mSubscriptionId,
-                                    Constants.DEFAULT_CALL_ANIMATION_STYLE);
-                    renderPreview(currentStyle);
+                    renderPreview(mPreviewCall);
                 });
             }
             mStylePreferences.add(pref);
@@ -203,11 +252,20 @@ public class CallsFragment extends SettingsBasePreferenceFragment {
         }
     }
 
-    private void updateSelectionState(String selectedValue) {
-        String prefix = "call_style_";
+    private static boolean containsOption(List<StyleOption> options, String value) {
+        if (value == null) return false;
+        for (StyleOption option : options) {
+            if (option.value.equals(value)) return true;
+        }
+        return false;
+    }
+
+    private void updateSelectionState(@Nullable String selectedValue) {
+        String expectedKey = selectedValue == null
+                ? KEY_CALL_STYLE_DEFAULT
+                : KEY_CALL_STYLE_PREFIX + selectedValue;
         for (SelectorWithWidgetPreference pref : mStylePreferences) {
-            String key = pref.getKey();
-            pref.setChecked((prefix + selectedValue).equals(key));
+            pref.setChecked(expectedKey.equals(pref.getKey()));
         }
     }
 

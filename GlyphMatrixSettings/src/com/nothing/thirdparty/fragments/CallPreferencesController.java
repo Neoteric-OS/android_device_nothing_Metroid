@@ -21,6 +21,7 @@ import androidx.preference.SwitchPreferenceCompat;
 import com.nothing.thirdparty.CallsActivity;
 import com.nothing.thirdparty.R;
 import com.nothing.thirdparty.constants.Constants;
+import com.nothing.thirdparty.manager.AnimationOverridesStore;
 import com.nothing.thirdparty.ui.GlyphPreferenceUtils;
 
 import java.util.ArrayList;
@@ -83,7 +84,9 @@ final class CallPreferencesController {
         List<Preference> toRemove = new ArrayList<>();
         for (int i = 0; i < category.getPreferenceCount(); i++) {
             Preference existing = category.getPreference(i);
-            if (existing.getKey() != null && existing.getKey().startsWith(KEY_CALL_SIM_PREFIX)) {
+            String key = existing.getKey();
+            if (key != null && (key.startsWith(KEY_CALL_SIM_PREFIX)
+                    || Constants.CALL_ANIMATION_CONTACT_OVERRIDES.equals(key))) {
                 toRemove.add(existing);
             }
         }
@@ -98,10 +101,13 @@ final class CallPreferencesController {
             int subId = info != null ? info.getSubscriptionId() : getSubIdForSlot(slot);
             addSimPreference(context, category, subId, slot + 1, carrier);
         }
+        addContactAnimationsPreference(context, category);
 
         SwitchPreferenceCompat callAnimations = mFragment.findPreference(
                 Constants.CALL_ANIMATIONS_ENABLED);
-        applyEnabled(callAnimations != null && callAnimations.isChecked());
+        boolean matrixEnabled = android.provider.Settings.Global.getInt(
+                context.getContentResolver(), Constants.GLYPH_MATRIX_ENABLE, 1) == 1;
+        applyEnabled(matrixEnabled && callAnimations != null && callAnimations.isChecked());
     }
 
     private SubscriptionInfo findSubscriptionBySlot(List<SubscriptionInfo> active, int slot) {
@@ -135,11 +141,34 @@ final class CallPreferencesController {
         if (category == null) return;
         for (int i = 0; i < category.getPreferenceCount(); i++) {
             Preference preference = category.getPreference(i);
-            if (preference.getKey() != null
-                    && preference.getKey().startsWith(KEY_CALL_SIM_PREFIX)) {
+            String key = preference.getKey();
+            if (key != null && (key.startsWith(KEY_CALL_SIM_PREFIX)
+                    || Constants.CALL_ANIMATION_CONTACT_OVERRIDES.equals(key))) {
                 preference.setEnabled(enabled);
             }
         }
+    }
+
+    private void addContactAnimationsPreference(Context context, PreferenceCategory category) {
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        int contactCount = AnimationOverridesStore.getCallOverrideContacts(prefs).size();
+
+        Preference contactPref = new Preference(context);
+        contactPref.setPersistent(false);
+        contactPref.setKey(Constants.CALL_ANIMATION_CONTACT_OVERRIDES);
+        contactPref.setTitle(R.string.glyph_call_contact_animations_title);
+        contactPref.setSummary(contactCount == 0
+                ? mFragment.getString(R.string.glyph_call_contact_animations_summary)
+                : context.getResources().getQuantityString(
+                        R.plurals.glyph_contact_animations_selected,
+                        contactCount, contactCount));
+        contactPref.setOnPreferenceClickListener(p -> {
+            Intent intent = new Intent(context, CallsActivity.class);
+            intent.putExtra(Constants.EXTRA_SCREEN, Constants.SCREEN_CONTACT_CALL_ANIMATIONS);
+            mFragment.startActivity(intent);
+            return true;
+        });
+        category.addPreference(contactPref);
     }
 
     private void addSimPreference(Context context, PreferenceCategory category,

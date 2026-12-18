@@ -25,6 +25,11 @@
     <string name="glyph_essential_notification_app_icon_current">Current icon: %1$s</string>
     <string name="glyph_essential_notification_app_icon_dialog">Choose an icon for %1$s</string>
     <string name="glyph_essential_notification_app_icons_none">Select essential notification apps first</string>
+    <string name="glyph_essential_notification_contact_icons_title">Contact-specific icons</string>
+    <string name="glyph_essential_notification_contact_icons_summary">Choose a different icon for specific contacts</string>
+    <string name="glyph_essential_notification_contact_icons_add_summary">Pick a contact to assign a custom essential notification icon</string>
+    <string name="glyph_essential_notification_contact_icon_default_option">Use default (app or global icon)</string>
+    <string name="glyph_essential_notification_contact_icon_removed">Custom icon removed for %1$s</string>
     <string name="glyph_essential_notification_icon_default_option">Use default icon (%1$s)</string>
     <string name="glyph_essential_notification_custom_icons_category">Custom icons</string>
     <string name="glyph_essential_notification_import_icon_title">Import custom icon</string>
@@ -35,6 +40,7 @@
     <string name="glyph_essential_notification_icon_deleted">Custom notification icon deleted</string>
     <string name="glyph_essential_notification_icon_deleted_with_name">Custom notification icon "%1$s" deleted</string>
     <string name="accessibility_delete_icon">Delete icon</string>
+    <string name="accessibility_remove_animation">Remove custom animation</string>
     <plurals name="essential_notification_apps_selected">
         <item quantity="one">%1$d app selected</item>
         <item quantity="other">%1$d apps selected</item>
@@ -42,6 +48,10 @@
     <plurals name="essential_notification_app_icons_selected">
         <item quantity="one">%1$d app has a custom icon</item>
         <item quantity="other">%1$d apps have custom icons</item>
+    </plurals>
+    <plurals name="essential_notification_contact_icons_selected">
+        <item quantity="one">%1$d contact has a custom icon</item>
+        <item quantity="other">%1$d contacts have custom icons</item>
     </plurals>
 
     <!-- Notifications -->
@@ -52,6 +62,36 @@
     <string name="glyph_notification_apps_title">Notification animation apps</string>
     <string name="glyph_notification_apps_summary">Choose which apps can trigger notification animations</string>
     <string name="glyph_notification_apps_all">All apps</string>
+    <string name="glyph_notification_animation_category">Notification animation</string>
+    <string name="glyph_notification_app_animations_title">App-specific animations</string>
+    <string name="glyph_notification_app_animations_summary">Choose a different animation for specific apps</string>
+    <string name="glyph_notification_app_animations_customized_category">Customized apps</string>
+    <string name="glyph_notification_app_animations_all_category">All apps</string>
+    <string name="glyph_notification_app_animations_none">Enable notification animations for apps first</string>
+    <string name="glyph_notification_app_animation_default_summary">Default (%1$s)</string>
+    <string name="glyph_notification_app_animation_current">Current animation: %1$s</string>
+    <string name="glyph_notification_app_animation_picker_title">Animation for %1$s</string>
+    <string name="glyph_notification_app_animation_default_option">Use default (%1$s)</string>
+    <string name="glyph_notification_app_animation_removed">Custom animation removed for %1$s</string>
+    <plurals name="glyph_notification_app_animations_selected">
+        <item quantity="one">%1$d app has a custom animation</item>
+        <item quantity="other">%1$d apps have custom animations</item>
+    </plurals>
+    <string name="glyph_notification_contact_animations_title">Contact-specific animations</string>
+    <string name="glyph_notification_contact_animations_summary">Choose a different notification animation for specific contacts</string>
+    <string name="glyph_notification_contact_animation_default_option">Use default (app or global animation)</string>
+    <string name="glyph_contact_animations_add_title">Add contact</string>
+    <string name="glyph_contact_call_animations_add_summary">Pick a contact to assign a custom call animation</string>
+    <string name="glyph_contact_notification_animations_add_summary">Pick a contact to assign a custom notification animation</string>
+    <string name="glyph_contact_animations_list_category">Contacts</string>
+    <string name="glyph_contact_animations_none">No contacts added yet</string>
+    <string name="glyph_contact_animation_removed">Custom animation removed for %1$s</string>
+    <string name="glyph_contact_pick_failed">Could not read the selected contact</string>
+    <string name="glyph_contact_permission_required">Contacts permission is required to match contacts</string>
+    <plurals name="glyph_contact_animations_selected">
+        <item quantity="one">%1$d contact has a custom animation</item>
+        <item quantity="other">%1$d contacts have custom animations</item>
+    </plurals>
     <string name="glyph_progress_title">Glyph Progress</string>
     <string name="glyph_progress_summary">Show live notification progress on the Glyph Matrix</string>
 
@@ -88,6 +128,10 @@
     <string name="glyph_calls_category">Calls</string>
     <string name="glyph_call_style_title">Call animation</string>
     <string name="glyph_call_sim_title">SIM %1$d — %2$s</string>
+    <string name="glyph_call_contact_animations_title">Contact-specific animations</string>
+    <string name="glyph_call_contact_animations_summary">Choose a different call animation for specific contacts</string>
+    <string name="glyph_call_contact_animation_picker_title">Call animation for %1$s</string>
+    <string name="glyph_call_contact_animation_default_option">Use default (SIM animation)</string>
 
     <!-- Glyph Custom Animation -->
     <string name="glyph_import_animation_category">Import animation</string>

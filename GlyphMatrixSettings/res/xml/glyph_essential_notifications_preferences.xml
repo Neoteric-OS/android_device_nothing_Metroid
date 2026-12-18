@@ -36,4 +36,8 @@
         android:key="glyph_essential_notification_app_icons"
         android:title="@string/glyph_essential_notification_app_icons_title"
         android:summary="@string/glyph_essential_notification_app_icons_summary" />
+    <Preference
+        android:key="glyph_essential_notification_contact_icons"
+        android:title="@string/glyph_essential_notification_contact_icons_title"
+        android:summary="@string/glyph_essential_notification_contact_icons_summary" />
 </PreferenceScreen>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copyright (C) 2026 Neoteric OS
+    SPDX-License-Identifier: Apache-2.0
+-->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+    <Preference
+        android:key="glyph_add_contact_animation"
+        android:icon="@drawable/ic_person_add"
+        android:title="@string/glyph_contact_animations_add_title"
+        android:persistent="false" />
+    <PreferenceCategory
+        android:key="category_contact_animations"
+        android:title="@string/glyph_contact_animations_list_category" />
+</PreferenceScreen>

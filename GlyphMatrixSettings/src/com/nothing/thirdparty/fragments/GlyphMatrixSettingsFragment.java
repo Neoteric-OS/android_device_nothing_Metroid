@@ -286,6 +286,12 @@ public class GlyphMatrixSettingsFragment extends SettingsBasePreferenceFragment
                     GlyphService.getInstance().turnOffMatrix();
                 }
                 GlyphNotificationService.refresh(requireContext());
+                SwitchPreferenceCompat callAnimations = findPreference(
+                        Constants.CALL_ANIMATIONS_ENABLED);
+                if (mCallPreferencesController != null) {
+                    mCallPreferencesController.applyEnabled(
+                            isChecked && callAnimations != null && callAnimations.isChecked());
+                }
                 applyToysEnabledState();
             });
         }
@@ -515,7 +521,7 @@ public class GlyphMatrixSettingsFragment extends SettingsBasePreferenceFragment
             boolean callEnabled = Settings.Secure.getInt(requireContext().getContentResolver(),
                     Constants.CALL_ANIMATIONS_ENABLED, 1) == 1;
             callAnimations.setChecked(callEnabled);
-            mCallPreferencesController.applyEnabled(callEnabled);
+            mCallPreferencesController.applyEnabled(enabled && callEnabled);
         }
     }
 

@@ -19,4 +19,12 @@
         android:key="glyph_notification_animation_apps"
         android:title="@string/glyph_notification_apps_title"
         android:summary="@string/glyph_notification_apps_summary" />
+    <Preference
+        android:key="glyph_notification_app_animations"
+        android:title="@string/glyph_notification_app_animations_title"
+        android:summary="@string/glyph_notification_app_animations_summary" />
+    <Preference
+        android:key="glyph_notification_contact_animations"
+        android:title="@string/glyph_notification_contact_animations_title"
+        android:summary="@string/glyph_notification_contact_animations_summary" />
 </PreferenceScreen>

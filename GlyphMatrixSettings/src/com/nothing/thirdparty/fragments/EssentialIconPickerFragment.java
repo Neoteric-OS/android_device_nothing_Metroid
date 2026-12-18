@@ -10,6 +10,7 @@ import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.TextUtils;
 import android.view.View;
 import android.widget.Toast;
 
@@ -26,6 +27,7 @@ import com.nothing.thirdparty.adapter.IconPickerGridAdapter;
 import com.nothing.thirdparty.adapter.IconPickerGridAdapter.IconPickerOption;
 import com.nothing.thirdparty.assets.EssentialNotificationIcons;
 import com.nothing.thirdparty.constants.Constants;
+import com.nothing.thirdparty.manager.AnimationOverridesStore;
 import com.nothing.thirdparty.notifications.EssentialIconCatalog;
 import com.nothing.thirdparty.notifications.EssentialIconCatalog.IconChoices;
 import com.nothing.thirdparty.services.GlyphNotificationService;
@@ -85,7 +87,14 @@ public class EssentialIconPickerFragment extends SettingsBasePreferenceFragment 
 
         String targetPackage = requireActivity().getIntent()
                 .getStringExtra(Constants.EXTRA_ESSENTIAL_PACKAGE);
-        boolean isPerApp = targetPackage != null;
+        String targetContactLookupKey = requireActivity().getIntent()
+                .getStringExtra(Constants.EXTRA_CONTACT_LOOKUP_KEY);
+        String targetContactName = requireActivity().getIntent()
+                .getStringExtra(Constants.EXTRA_CONTACT_NAME);
+        boolean isPerContact = !TextUtils.isEmpty(targetContactLookupKey);
+        boolean isPerApp = !isPerContact && targetPackage != null;
+        boolean hasDefaultOption = isPerApp || isPerContact;
+
         Context appContext = requireContext().getApplicationContext();
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(appContext);
         String targetPrefKey = isPerApp
@@ -93,7 +102,15 @@ public class EssentialIconPickerFragment extends SettingsBasePreferenceFragment 
                 : Constants.ESSENTIAL_NOTIFICATION_ICON;
         String globalValue = prefs.getString(Constants.ESSENTIAL_NOTIFICATION_ICON,
                 Constants.DEFAULT_NOTIFICATION_ICON);
-        String currentSelection = isPerApp ? prefs.getString(targetPrefKey, null) : globalValue;
+        String currentSelection;
+        if (isPerContact) {
+            currentSelection = AnimationOverridesStore.getContactEssentialIcon(
+                    prefs, targetContactLookupKey);
+        } else if (isPerApp) {
+            currentSelection = prefs.getString(targetPrefKey, null);
+        } else {
+            currentSelection = globalValue;
+        }
         int globalIndex = choices.findValueIndex(globalValue);
         CharSequence globalLabel = globalIndex >= 0 && globalIndex < choices.entries.length
                 ? choices.entries[globalIndex] : choices.entries[0];
@@ -109,7 +126,12 @@ public class EssentialIconPickerFragment extends SettingsBasePreferenceFragment 
         final IconSelectionPreference[] defaultPrefHolder = new IconSelectionPreference[1];
         final IconPickerGridAdapter[] adapterRef = new IconPickerGridAdapter[1];
         adapterRef[0] = new IconPickerGridAdapter(option -> {
-            prefs.edit().putString(targetPrefKey, option.value).apply();
+            if (isPerContact) {
+                AnimationOverridesStore.setContactEssentialIcon(
+                        prefs, targetContactLookupKey, targetContactName, option.value);
+            } else {
+                prefs.edit().putString(targetPrefKey, option.value).apply();
+            }
             if (defaultPrefHolder[0] != null) {
                 defaultPrefHolder[0].setSelected(false);
             }
@@ -131,9 +153,10 @@ public class EssentialIconPickerFragment extends SettingsBasePreferenceFragment 
         });
 
         mExecutor.execute(() -> {
-            Drawable defaultIcon = isPerApp
+            Drawable defaultIcon = hasDefaultOption
                     ? EssentialIconCatalog.buildIconDrawable(
-                            appContext, globalValue, targetPackage, defaultMatrixIconSize)
+                            appContext, globalValue, isPerApp ? targetPackage : null,
+                            defaultMatrixIconSize)
                     : null;
             int count = Math.min(choices.entries.length, choices.values.length);
             List<IconPickerOption> options = new ArrayList<>(count);
@@ -144,7 +167,8 @@ public class EssentialIconPickerFragment extends SettingsBasePreferenceFragment 
                         value,
                         choices.entries[i],
                         EssentialIconCatalog.buildIconDrawable(
-                                appContext, value, targetPackage, gridMatrixIconSize),
+                                appContext, value, isPerApp ? targetPackage : null,
+                                gridMatrixIconSize),
                         isCustom));
             }
 
@@ -152,19 +176,26 @@ public class EssentialIconPickerFragment extends SettingsBasePreferenceFragment 
                 if (!isAdded() || generation != mLoadGeneration) return;
                 Context uiContext = requireContext();
                 pickerCategory.removeAll();
-                if (isPerApp) {
+                if (hasDefaultOption) {
                     IconSelectionPreference defaultPref = new IconSelectionPreference(
                             uiContext, defaultIconContainerSize);
                     defaultPref.setPersistent(false);
                     defaultPref.setKey(KEY_PREF_PICKER_DEFAULT);
                     defaultPref.setOrder(0);
-                    defaultPref.setTitle(getString(
-                            R.string.glyph_essential_notification_icon_default_option,
-                            globalLabel));
+                    defaultPref.setTitle(isPerContact
+                            ? getString(R.string.glyph_essential_notification_contact_icon_default_option)
+                            : getString(
+                                    R.string.glyph_essential_notification_icon_default_option,
+                                    globalLabel));
                     defaultPref.setIcon(defaultIcon);
                     defaultPref.setSelected(currentSelection == null);
                     defaultPref.setOnPreferenceClickListener(clicked -> {
-                        prefs.edit().remove(targetPrefKey).apply();
+                        if (isPerContact) {
+                            AnimationOverridesStore.clearContactEssentialIcon(
+                                    prefs, targetContactLookupKey);
+                        } else {
+                            prefs.edit().remove(targetPrefKey).apply();
+                        }
                         defaultPref.setSelected(true);
                         adapterRef[0].setSelectedValue(null);
                         GlyphNotificationService.refresh(uiContext);
@@ -208,6 +239,9 @@ public class EssentialIconPickerFragment extends SettingsBasePreferenceFragment 
         }
 
         if (changed) editor.apply();
+        if (AnimationOverridesStore.clearDeletedEssentialIcon(prefs, deletedValue)) {
+            changed = true;
+        }
         return changed;
     }
 }

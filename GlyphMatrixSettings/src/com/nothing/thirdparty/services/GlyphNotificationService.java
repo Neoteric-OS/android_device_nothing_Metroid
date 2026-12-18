@@ -34,6 +34,8 @@ import com.nothing.thirdparty.render.ColorUtils;
 import com.nothing.thirdparty.assets.EssentialNotificationIcons;
 import com.nothing.thirdparty.assets.GlyphAnimationAssets;
 import com.nothing.thirdparty.assets.GlyphComposerFile;
+import com.nothing.thirdparty.manager.AnimationOverridesStore;
+import com.nothing.thirdparty.manager.ContactAnimationMatcher;
 import com.nothing.thirdparty.notifications.GlyphProgressNotificationRenderer;
 import com.nothing.thirdparty.notifications.GlyphTimerForegroundReader;
 import com.nothing.thirdparty.notifications.GlyphTimerNotificationRenderer;
@@ -56,6 +58,7 @@ public class GlyphNotificationService
     private final Ranking mScratchRanking = new Ranking();
     private NotificationManager mSystemNotificationManager;
     private GlyphTimerForegroundReader mTimerForegroundReader;
+    private ContactAnimationMatcher mContactMatcher;
     private boolean mListenerConnected;
     private volatile boolean mDestroying;
     private final Runnable mRegistrationRetry = this::registerWithSystem;
@@ -153,6 +156,13 @@ public class GlyphNotificationService
         mSystemNotificationManager = getSystemService(NotificationManager.class);
         mTimerForegroundReader = new GlyphTimerForegroundReader(this);
         mTimerForegroundReader.start();
+        mContactMatcher = new ContactAnimationMatcher(this);
+        mContactMatcher.setOnCacheUpdatedListener(() -> {
+            if (!mDestroying && mListenerConnected) {
+                refreshActiveNotifications();
+            }
+        });
+        mContactMatcher.start();
         registerWithSystem();
     }
 
@@ -234,6 +244,10 @@ public class GlyphNotificationService
             mTimerForegroundReader.stop();
             mTimerForegroundReader = null;
         }
+        if (mContactMatcher != null) {
+            mContactMatcher.stop();
+            mContactMatcher = null;
+        }
         sInstance = null;
         try {
             unregisterAsSystemService();
@@ -250,18 +264,7 @@ public class GlyphNotificationService
         }
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
         String pkg = sbn.getPackageName();
-        boolean appAllowed;
-        if (prefs.contains(Constants.NOTIFICATION_ANIMATION_EXCLUDED_APPS)) {
-            Set<String> excludedApps = prefs.getStringSet(
-                    Constants.NOTIFICATION_ANIMATION_EXCLUDED_APPS, Collections.emptySet());
-            appAllowed = excludedApps == null || !excludedApps.contains(pkg);
-        } else if (prefs.contains(Constants.NOTIFICATION_ANIMATION_APPS)) {
-            Set<String> allowedApps = prefs.getStringSet(
-                    Constants.NOTIFICATION_ANIMATION_APPS, Collections.emptySet());
-            appAllowed = allowedApps != null && allowedApps.contains(pkg);
-        } else {
-            appAllowed = true;
-        }
+        boolean appAllowed = AnimationOverridesStore.isAppEnabledForNotificationAnimations(prefs, pkg);
         if (prefs.getBoolean(Constants.NOTIFICATION_ANIMATIONS_ENABLED, true)
                 && appAllowed
                 && !sbn.isOngoing() && (sbn.getNotification().flags & Notification.FLAG_GROUP_SUMMARY) == 0
@@ -274,7 +277,7 @@ public class GlyphNotificationService
                 glyph = GlyphService.getInstance();
             }
             if (glyph != null) {
-                String animation = prefs.getString(Constants.NOTIFICATION_ANIMATION, Constants.DEFAULT_NOTIFICATION_ANIMATION);
+                String animation = resolveNotificationAnimation(sbn, pkg, prefs);
                 int[][] frames = null;
                 int[] frameDelaysUs = null;
                 if (animation.startsWith(Constants.PREFIX_NOTIF)) {
@@ -292,6 +295,30 @@ public class GlyphNotificationService
             }
         }
         refreshAll(null);
+    }
+
+    /**
+     * Resolves the notification animation in specificity order:
+     * 1. Per-contact notification animation override
+     * 2. Per-app notification animation override
+     * 3. Global default notification animation
+     */
+    private String resolveNotificationAnimation(StatusBarNotification sbn, String pkg,
+            SharedPreferences prefs) {
+        if (mContactMatcher != null) {
+            String contactAnim = mContactMatcher.matchNotificationAnimation(sbn);
+            if (AnimationOverridesStore.isAnimationUsable(this, contactAnim)) {
+                return contactAnim;
+            }
+        }
+        String appAnim = AnimationOverridesStore.getAppNotificationAnimation(prefs, pkg);
+        if (AnimationOverridesStore.isAnimationUsable(this, appAnim)) {
+            return appAnim;
+        }
+        String globalAnim = prefs.getString(Constants.NOTIFICATION_ANIMATION,
+                Constants.DEFAULT_NOTIFICATION_ANIMATION);
+        return AnimationOverridesStore.isAnimationUsable(this, globalAnim)
+                ? globalAnim : Constants.DEFAULT_NOTIFICATION_ANIMATION;
     }
 
     @Override
@@ -460,21 +487,29 @@ public class GlyphNotificationService
         boolean active = false;
         int[] essentialFrame = null;
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
-        if (prefs.getBoolean(PREF_ENABLED, false)) {
+        if (prefs.getBoolean(PREF_ENABLED, false) && notifications != null) {
             Set<String> selected = prefs.getStringSet(PREF_ESSENTIAL_APPS, Collections.emptySet());
-            if (selected != null && !selected.isEmpty() && notifications != null) {
+            boolean hasApps = selected != null && !selected.isEmpty();
+            boolean hasContacts = AnimationOverridesStore.hasAnyEssentialIconContacts(prefs);
+            if (hasApps || hasContacts) {
                 for (StatusBarNotification sbn : notifications) {
                     if (removedKey != null && removedKey.equals(sbn.getKey())) {
                         continue;
                     }
                     Notification notification = sbn.getNotification();
-                    if (!selected.contains(sbn.getPackageName()) || sbn.isOngoing()
+                    if (sbn.isOngoing()
                             || (notification.flags & Notification.FLAG_GROUP_SUMMARY) != 0) {
+                        continue;
+                    }
+                    String contactIcon = (hasContacts && mContactMatcher != null)
+                            ? mContactMatcher.matchEssentialIcon(sbn) : null;
+                    boolean appSelected = hasApps && selected.contains(sbn.getPackageName());
+                    if (contactIcon == null && !appSelected) {
                         continue;
                     }
                     if (isImportant(sbn)) {
                         active = true;
-                        essentialFrame = notificationFrame(sbn, prefs);
+                        essentialFrame = notificationFrame(sbn, prefs, contactIcon);
                         break;
                     }
                 }
@@ -486,8 +521,12 @@ public class GlyphNotificationService
         }
     }
 
-    private int[] notificationFrame(StatusBarNotification sbn, SharedPreferences prefs) {
-        String icon = prefs.getString(PREF_ICON_OVERRIDE_PREFIX + sbn.getPackageName(), null);
+    private int[] notificationFrame(StatusBarNotification sbn, SharedPreferences prefs,
+            String contactIcon) {
+        String icon = contactIcon;
+        if (icon == null) {
+            icon = prefs.getString(PREF_ICON_OVERRIDE_PREFIX + sbn.getPackageName(), null);
+        }
         if (icon == null) {
             icon = prefs.getString(Constants.ESSENTIAL_NOTIFICATION_ICON,
                     prefs.getString(Constants.NOTIFICATION_ICON, Constants.DEFAULT_NOTIFICATION_ICON));
