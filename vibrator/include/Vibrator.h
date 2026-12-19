@@ -135,8 +135,11 @@ class Vibrator : public BnVibrator {
     bool mStopping GUARDED_BY(mMutex) = false;
     bool mHasJob GUARDED_BY(mMutex) = false;
     bool mJobActive GUARDED_BY(mMutex) = false;
+    bool mRamActive GUARDED_BY(mMutex) = false;
     bool mLoopActive GUARDED_BY(mMutex) = false;
     bool mRtpActive GUARDED_BY(mMutex) = false;
+    std::chrono::steady_clock::time_point mRtpHardwareEndTime GUARDED_BY(mMutex) =
+            std::chrono::steady_clock::time_point::min();
     Job mPendingJob GUARDED_BY(mMutex);
     std::shared_ptr<IVibratorCallback> mActiveCallback GUARDED_BY(mMutex) = nullptr;
 
@@ -166,7 +169,7 @@ class Vibrator : public BnVibrator {
     void initPrimitiveWaves();
     const std::vector<int8_t>* getPrimitiveWave(CompositePrimitive primitive) const;
     bool ensureRtpReadyLocked() REQUIRES(mMutex);
-    void stopRtpLocked() REQUIRES(mMutex);
+    void stopRtpLocked(bool force = false) REQUIRES(mMutex);
     bool waitUntilCancelledLocked(std::unique_lock<std::mutex>& lock, uint64_t gen,
                                   std::chrono::steady_clock::time_point deadline) REQUIRES(mMutex);
     bool streamRtpBurstLocked(std::unique_lock<std::mutex>& lock, uint64_t gen,

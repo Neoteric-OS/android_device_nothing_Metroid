@@ -73,6 +73,8 @@ static constexpr int32_t kRtpSampleRateHz    = 24000;
 static constexpr int32_t kRtpSamplesPerMs    = kRtpSampleRateHz / 1000;  // 24 samples/ms
 static constexpr int32_t kRtpMaxInlineGapMs  = 200;
 static constexpr int32_t kRtpDrainMarginMs   = 2;
+static constexpr int32_t kRtpHardwareFifoMs  = 90;  // 2048-byte AW8693x SRAM FIFO (~85.3 ms @ 24 kHz)
+static constexpr int32_t kRtpHardwareDrainSlackMs = 40;  // kernel workqueue + RTP_GO startup slack
 static constexpr float kRtpScaleExponent        = 0.72f;
 static constexpr float kRtpSilentScaleThreshold = 0.015f;
 static constexpr float kRtpQuietAccentRatio     = 0.5f;
@@ -413,9 +415,10 @@ Vibrator::~Vibrator() {
         ++mGeneration;
         mHasJob = false;
         mJobActive = false;
+        mRamActive = false;
         mLoopActive = false;
         mActiveCallback = nullptr;
-        stopRtpLocked();
+        stopRtpLocked(/*force=*/true);
         stopHardwareLocked();
     }
     mCv.notify_all();
@@ -526,13 +529,16 @@ bool Vibrator::ensureRtpReadyLocked() {
     return true;
 }
 
-void Vibrator::stopRtpLocked() {
-    if (mRtpActive && mRtpFd >= 0) {
+void Vibrator::stopRtpLocked(bool force) {
+    const bool mayBePlaying =
+            mRtpActive || (std::chrono::steady_clock::now() < mRtpHardwareEndTime);
+    if (mRtpFd >= 0 && (force || mayBePlaying)) {
         if (ioctl(mRtpFd, kRichtapStopMode, 0) < 0) {
             LOG(ERROR) << "Vibrator HAL: RICHTAP_STOP_MODE failed: " << strerror(errno);
         }
     }
     mRtpActive = false;
+    mRtpHardwareEndTime = std::chrono::steady_clock::time_point::min();
 }
 
 bool Vibrator::waitUntilCancelledLocked(std::unique_lock<std::mutex>& lock, uint64_t gen,
@@ -590,10 +596,11 @@ bool Vibrator::streamRtpBurstLocked(std::unique_lock<std::mutex>& lock, uint64_t
                                     std::chrono::steady_clock::time_point burstStart) {
     ::android::base::ScopedLockAssertion lockAssertion(mMutex);
 
+    auto playStart = burstStart;
     auto waitUntilBurstEnd = [&](int32_t marginMs) -> bool {
         ::android::base::ScopedLockAssertion waitLock(mMutex);
         return waitUntilCancelledLocked(
-                lock, gen, burstStart + std::chrono::milliseconds(totalDurationMs + marginMs));
+                lock, gen, playStart + std::chrono::milliseconds(totalDurationMs + marginMs));
     };
 
     if (events.empty() || totalDurationMs <= 0) {
@@ -603,6 +610,14 @@ bool Vibrator::streamRtpBurstLocked(std::unique_lock<std::mutex>& lock, uint64_t
         return waitUntilBurstEnd(0);
     }
 
+    // Always halt any active or still-draining RTP stream via RICHTAP_STOP_MODE before touching
+    // PLAYCFG2 gain or entering RICHTAP_STREAM_MODE. Kernel RICHTAP_STREAM_MODE resets the ring
+    // to MMAP_BUF_DATA_INVALID (not FINISHED), so calling it while richtap_rtp_work() is running
+    // stalls cancel_work_sync() until the entire AW8693x hardware FIFO drains — and if gain was
+    // already boosted to kRtpTransientGain (0xE0), the leftover low-frequency wave (e.g. CTS
+    // navbar swell) blasts out at 1.75x rail-clipped gain as a loud thud.
+    stopRtpLocked();
+
     // Use 1.75x PLAYCFG2 headroom (0xE0) for transient tap bursts (CLICK/TICK/LOW_TICK, plus any
     // quiet quick rise/fall accents attached to them) so primitive clicks and taps match prebaked
     // RAM CLICK/TICK strength, while keeping sliders, swells, chirps, and spins at unity 1.0x
@@ -611,13 +626,20 @@ bool Vibrator::streamRtpBurstLocked(std::unique_lock<std::mutex>& lock, uint64_t
     setAutoBrakeLocked(false);
     setGainLocked(transientTap ? kRtpTransientGain : kDefaultGain);
     mLoopActive = false;
+    mRamActive = false;
 
     if (ioctl(mRtpFd, kRichtapStreamMode, 0) < 0) {
         LOG(ERROR) << "Vibrator HAL: RICHTAP_STREAM_MODE failed: " << strerror(errno);
-        stopRtpLocked();
+        stopRtpLocked(/*force=*/true);
         return waitUntilBurstEnd(0);
     }
+    const auto nowAfterStart = std::chrono::steady_clock::now();
+    playStart = std::max(burstStart, nowAfterStart);
+    const int32_t hwDrainSlackMs =
+            std::max<int32_t>(kRtpHardwareDrainSlackMs, totalDurationMs / 20);
     mRtpActive = true;
+    mRtpHardwareEndTime =
+            playStart + std::chrono::milliseconds(totalDurationMs + hwDrainSlackMs);
 
     enum class SlotWaitResult {
         READY,
@@ -925,6 +947,11 @@ bool Vibrator::streamRtpBurstLocked(std::unique_lock<std::mutex>& lock, uint64_t
             RichtapMmapBuf* endSlot = &mRtpMap[slotIdx];
             endSlot->length = 0;
             __atomic_store_n(&endSlot->status, kMmapBufDataFinished, __ATOMIC_RELEASE);
+            const auto minTailEnd = std::chrono::steady_clock::now() +
+                                    std::chrono::milliseconds(
+                                            std::min<int32_t>(totalDurationMs, kRtpHardwareFifoMs) +
+                                            kRtpHardwareDrainSlackMs);
+            mRtpHardwareEndTime = std::max(mRtpHardwareEndTime, minTailEnd);
         }
     }
 
@@ -932,7 +959,7 @@ bool Vibrator::streamRtpBurstLocked(std::unique_lock<std::mutex>& lock, uint64_t
         return true;
     }
     if (status == SlotWaitResult::TIMEOUT) {
-        stopRtpLocked();
+        stopRtpLocked(/*force=*/true);
         return waitUntilBurstEnd(0);
     }
 
@@ -1056,6 +1083,7 @@ void Vibrator::playRamLocked(int waveIndex, uint8_t repeatCount, uint8_t gain) {
     setGainLocked(gain);
     // brightness_set() runs AW_RAM_MODE (9 V boost, single-shot sequencer).
     writeNode(kNodeBrightness, "1");
+    mRamActive = true;
     mLoopActive = false;
 }
 
@@ -1074,6 +1102,7 @@ void Vibrator::playLoopLocked(int32_t durationMs, uint8_t gain) {
     writeNode(kNodeActivate, "1");
     mAutoBrakeEnabled = false;
     mLastGain = 0;
+    mRamActive = false;
     mLoopActive = true;
 }
 
@@ -1246,6 +1275,8 @@ void Vibrator::workerLoop() {
 
             if (!cancelled && !mStopping && mGeneration == job.generation) {
                 mJobActive = false;
+                mRamActive = false;
+                mLoopActive = false;
                 mIsOnMode = false;
                 callback = std::move(mActiveCallback);
             }
@@ -1269,16 +1300,17 @@ ndk::ScopedAStatus Vibrator::off() {
     {
         std::lock_guard lock(mMutex);
         const bool wasRtp = mRtpActive;
-        const bool shouldStopHw = mJobActive || mLoopActive;
+        const bool shouldStopHw = mRamActive || mLoopActive;
         ++mGeneration;
         mHasJob = false;
         mJobActive = false;
+        mRamActive = false;
         mLoopActive = false;
         mIsOnMode = false;
         mCurrentAmplitude = 1.0f;
         callback = std::move(mActiveCallback);
         if (wasRtp) {
-            stopRtpLocked();
+            stopRtpLocked(/*force=*/true);
         } else if (shouldStopHw) {
             stopHardwareLocked();
         }
@@ -1397,10 +1429,12 @@ ndk::ScopedAStatus Vibrator::perform(Effect effect, EffectStrength strength,
 
             if (rtpHandled) {
                 resultDurationMs = burst.durationMs;
+                stopRtpLocked();
                 if (mLoopActive) {
                     stopHardwareLocked();
                     mLoopActive = false;
                 }
+                mRamActive = false;
                 steps.push_back(std::move(burst));
             }
         }
@@ -1726,17 +1760,13 @@ ndk::ScopedAStatus Vibrator::compose(const std::vector<CompositeEffect>& composi
         mActiveCallback = callback;
         mIsOnMode = false;
 
-        const bool immediateRtp =
-                !steps.empty() && steps[0].delayMs == 0 && steps[0].type == StepType::RTP_BURST;
-        if (mRtpActive) {
-            if (!immediateRtp) {
-                stopRtpLocked();
-            }
-        } else if (mLoopActive ||
-                   (mJobActive &&
-                    (steps.empty() || steps[0].delayMs > 0 || steps[0].type == StepType::WAIT))) {
+        stopRtpLocked();
+        if (mLoopActive ||
+            (mRamActive &&
+             (steps.empty() || steps[0].delayMs > 0 || steps[0].type == StepType::WAIT))) {
             stopHardwareLocked();
             mLoopActive = false;
+            mRamActive = false;
         }
 
         Job job;
