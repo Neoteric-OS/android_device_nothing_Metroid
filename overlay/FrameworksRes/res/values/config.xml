@@ -426,7 +426,22 @@
     <!-- The default peak refresh rate. -->
     <integer name="config_defaultPeakRefreshRate">120</integer>
 
-    <!-- default refresh rate in the zone defined by birghtness and ambient thresholds -->
+    <!-- Low zone brightness thresholds in the range [0, 255], derived from rm692j0 kernel DTS
+         (DBV 10..4095) and dsi_panel.c (low tier bl_lvl < 600):
+           - 38 (float 0.146, DBV ~606, ~15 nits, ~24% indoor slider): covers the panel's
+             compressed low-DBV gamma knee (DBV 10..548, 2..10 nits) with margin to prevent
+             black crush & switch flicker, while allowing adaptive RR above ~25% brightness. -->
+    <integer-array translatable="false" name="config_brightnessThresholdsOfPeakRefreshRate">
+        <item>38</item>
+    </integer-array>
+
+    <!-- Low zone lux thresholds paired with config_brightnessThresholdsOfPeakRefreshRate.
+         -1 ignores ambient lux so the threshold is purely brightness-based in all lighting. -->
+    <integer-array translatable="false" name="config_ambientThresholdsOfPeakRefreshRate">
+        <item>-1</item>
+    </integer-array>
+
+    <!-- default refresh rate in the zone defined by brightness and ambient thresholds -->
     <integer name="config_defaultRefreshRateInZone">120</integer>
 
     <!-- Default refresh rate while the device has high brightness mode enabled for HDR. -->

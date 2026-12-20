@@ -2,6 +2,8 @@
 bluetooth.device.default_name=Nothing Phone (3)
 
 # Display
+ro.surface_flinger.set_idle_timer_ms=3000
+ro.surface_flinger.set_touch_timer_ms=200
 vendor.display.disable_hw_recovery_dump=1
 
 # Marketname
