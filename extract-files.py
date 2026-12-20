@@ -45,12 +45,31 @@ blob_fixups: blob_fixups_user_type = {
         'vendor/lib64/libsdmclient.so',
     ): blob_fixup()
         .replace_needed('libtinyxml2.so', 'libtinyxml2-v34.so'),
-    'vendor/etc/audio/audio_module_config_primary.xml': blob_fixup()
-        .regex_replace(r'[ \t]*<mixPort name="haptics_out"[^>]*>[\s\S]*?</mixPort>\r?\n', '')
-        .regex_replace(',haptics_out', ''),
     'vendor/etc/audio/sku_tuna/resourcemanager_tuna_qrd.xml': blob_fixup()
         .regex_replace('get_module_version="true"', 'get_module_version="false"')
         .regex_replace('<param concurrent_capture="false" />', '<param concurrent_capture="true" />'),
+    'vendor/lib64/hw/libaudiocorehal.qti.so': blob_fixup()
+        .add_needed('libpal_haptics_shim.so')
+        .sig_replace(
+            'e1 f8 ff f0 21 54 05 91 80 00 80 52 51 05 01 94'
+            ' a0 4f 00 37 9f a6 01 f9 d6 2d 00 b5 7f ff ff 17',
+            '81 02 00 14 1f 20 03 d5 1f 20 03 d5 1f 20 03 d5'
+            ' 1f 20 03 d5 1f 20 03 d5 1f 20 03 d5 1f 20 03 d5',
+        )
+        .sig_replace(
+            'f1 02 01 94 f7 03 00 aa 18 00 40 b9 01 f9 ff 90'
+            ' 21 1c 35 91 e4 f8 ff d0 84 54 05 91 e0 63 01 91'
+            ' e2 8d 80 52 83 00 80 52 05 00 80 12 ce 02 01 94'
+            ' e0 63 01 91 d2 02 01 94 21 f9 ff b0 21 c0 15 91'
+            ' 22 01 80 52 dc 05 fe 97 88 62 51 39 89 36 42 f9'
+            ' 8c 66 11 91 8a 32 42 f9 0b fd 41 d3 1f 01 00 72',
+            '88 22 42 f9 08 11 40 b9 08 05 03 12 09 7d 1d 53'
+            ' 2a 01 00 12 49 05 49 0b 89 62 03 b9 69 3a 01 79'
+            ' 08 05 60 b2 a8 03 1c f8 c8 02 80 52 68 02 00 b9'
+            ' e0 03 13 aa e1 03 1f 2a e2 03 1f aa e3 03 1f 2a'
+            ' e4 03 1f aa e5 03 1f aa e6 03 1f aa 87 22 0d 91'
+            ' 15 0a 01 94 40 00 00 34 9f a6 01 f9 81 fd ff 17',
+        ),
     'vendor/etc/camera/camxoverridesettings.txt': blob_fixup()
         .regex_replace('maxNonHfrFps=30', 'maxNonHfrFps=60'),
     'vendor/etc/init/hw/init.qcom.rc': blob_fixup()

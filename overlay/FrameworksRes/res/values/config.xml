@@ -521,6 +521,9 @@
         <item>1.0</item>
     </string-array>
 
+    <!-- Max vibration strength allowed in audio-coupled haptic channels (unity 0x80 RTP gain). -->
+    <item name="config_hapticChannelMaxVibrationAmplitude" format="float" type="dimen">1.0</item>
+
     <!-- Indicate available ColorDisplayManager.COLOR_MODE_xxx. -->
     <integer-array name="config_availableColorModes">
         <item>0</item> <!-- COLOR_MODE_NATURAL -->

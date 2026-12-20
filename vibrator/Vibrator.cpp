@@ -15,15 +15,20 @@
  */
 
 #include "Vibrator.h"
+#include "HapticsSocketProtocol.h"
 
 #include <android-base/file.h>
 #include <android-base/logging.h>
 #include <android-base/parseint.h>
 #include <android-base/strings.h>
+#include <cutils/sockets.h>
 
 #include <fcntl.h>
+#include <poll.h>
+#include <sys/eventfd.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
+#include <sys/socket.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -75,6 +80,8 @@ static constexpr int32_t kRtpMaxInlineGapMs  = 200;
 static constexpr int32_t kRtpDrainMarginMs   = 2;
 static constexpr int32_t kRtpHardwareFifoMs  = 90;  // 2048-byte AW8693x SRAM FIFO (~85.3 ms @ 24 kHz)
 static constexpr int32_t kRtpHardwareDrainSlackMs = 40;  // kernel workqueue + RTP_GO startup slack
+static constexpr int32_t kExternalIdleTimeoutMs = 150;   // stop RTP boost if audio stream goes idle
+static constexpr int32_t kExternalStallRestartMs = 150;  // restart RTP worker if ring stalls on underrun
 static constexpr float kRtpScaleExponent        = 0.72f;
 static constexpr float kRtpSilentScaleThreshold = 0.015f;
 static constexpr float kRtpQuietAccentRatio     = 0.5f;
@@ -401,11 +408,29 @@ Vibrator::Vibrator() {
         rtpReady = ensureRtpReadyLocked();
     }
 
+    mExternalWakeFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    mExternalListenFd = android_get_control_socket(nothing::haptics::kHapticsSocketName);
+    if (mExternalListenFd >= 0) {
+        if (listen(mExternalListenFd, 2) < 0) {
+            LOG(ERROR) << "Vibrator HAL: listen on " << nothing::haptics::kHapticsSocketName
+                       << " failed: " << strerror(errno);
+            close(mExternalListenFd);
+            mExternalListenFd = -1;
+        }
+    } else {
+        LOG(WARNING) << "Vibrator HAL: control socket " << nothing::haptics::kHapticsSocketName
+                     << " unavailable; external audio-haptics disabled";
+    }
+
     LOG(INFO) << "Vibrator HAL: init (chip=" << (chipId.empty() ? "unknown" : chipId)
               << ", f0=" << mResonantFreqHz << " Hz, auto_brake=" << mHasAutoBrake
-              << ", rtp=" << rtpReady << ")";
+              << ", rtp=" << rtpReady
+              << ", audio_haptics=" << (mExternalListenFd >= 0) << ")";
 
     mWorker = std::thread(&Vibrator::workerLoop, this);
+    if (mExternalListenFd >= 0) {
+        mExternalThread = std::thread(&Vibrator::externalAudioLoop, this);
+    }
 }
 
 Vibrator::~Vibrator() {
@@ -417,13 +442,29 @@ Vibrator::~Vibrator() {
         mJobActive = false;
         mRamActive = false;
         mLoopActive = false;
+        mExternalControl = false;
         mActiveCallback = nullptr;
         stopRtpLocked(/*force=*/true);
         stopHardwareLocked();
     }
     mCv.notify_all();
+    if (mExternalWakeFd >= 0) {
+        const uint64_t wake = 1;
+        (void)write(mExternalWakeFd, &wake, sizeof(wake));
+    }
+    if (mExternalThread.joinable()) {
+        mExternalThread.join();
+    }
     if (mWorker.joinable()) {
         mWorker.join();
+    }
+    if (mExternalListenFd >= 0) {
+        close(mExternalListenFd);
+        mExternalListenFd = -1;
+    }
+    if (mExternalWakeFd >= 0) {
+        close(mExternalWakeFd);
+        mExternalWakeFd = -1;
     }
 
     std::lock_guard lock(mMutex);
@@ -531,14 +572,17 @@ bool Vibrator::ensureRtpReadyLocked() {
 
 void Vibrator::stopRtpLocked(bool force) {
     const bool mayBePlaying =
-            mRtpActive || (std::chrono::steady_clock::now() < mRtpHardwareEndTime);
+            mRtpActive || mExternalRtpActive ||
+            (std::chrono::steady_clock::now() < mRtpHardwareEndTime);
     if (mRtpFd >= 0 && (force || mayBePlaying)) {
         if (ioctl(mRtpFd, kRichtapStopMode, 0) < 0) {
             LOG(ERROR) << "Vibrator HAL: RICHTAP_STOP_MODE failed: " << strerror(errno);
         }
     }
     mRtpActive = false;
-    mRtpHardwareEndTime = std::chrono::steady_clock::time_point::min();
+    mExternalRtpActive = false;
+    mExternalSlotIdx = 0;
+    mRtpHardwareEndTime = std::chrono::steady_clock::time_point{};
 }
 
 bool Vibrator::waitUntilCancelledLocked(std::unique_lock<std::mutex>& lock, uint64_t gen,
@@ -1285,12 +1329,220 @@ void Vibrator::workerLoop() {
     }
 }
 
+void Vibrator::stopExternalRtpLocked() {
+    if (mExternalRtpActive) {
+        stopRtpLocked(/*force=*/true);
+    }
+}
+
+void Vibrator::handleExternalPcmLocked(const uint8_t* data, size_t len) {
+    if (!mExternalControl || mJobActive || mStopping || data == nullptr || len == 0 ||
+        len > kRichtapMmapBufSize) {
+        return;
+    }
+    if (!ensureRtpReadyLocked() || mRtpFd < 0 || mRtpMap == nullptr) {
+        return;
+    }
+
+    const auto now = std::chrono::steady_clock::now();
+    auto startExternalStream = [&]() -> bool {
+        ::android::base::ScopedLockAssertion startLock(mMutex);
+        stopRtpLocked(/*force=*/mExternalRtpActive);
+        setAutoBrakeLocked(false);
+        setGainLocked(kDefaultGain);
+        mLoopActive = false;
+        mRamActive = false;
+        if (ioctl(mRtpFd, kRichtapStreamMode, 0) < 0) {
+            LOG(ERROR) << "Vibrator HAL: external RICHTAP_STREAM_MODE failed: " << strerror(errno);
+            stopRtpLocked(/*force=*/true);
+            return false;
+        }
+        mRtpActive = true;
+        mExternalRtpActive = true;
+        mExternalSlotIdx = 0;
+        mLastExternalSlotConsumedTime = now;
+        LOG(INFO) << "Vibrator HAL: started external audio-haptics RTP stream";
+        return true;
+    };
+
+    if (!mExternalRtpActive) {
+        if (!startExternalStream()) {
+            return;
+        }
+    }
+
+    RichtapMmapBuf* slot = &mRtpMap[mExternalSlotIdx];
+    if (__atomic_load_n(&slot->status, __ATOMIC_ACQUIRE) != kMmapBufDataInvalid) {
+        if (now - mLastExternalSlotConsumedTime >
+            std::chrono::milliseconds(kExternalStallRestartMs)) {
+            // Kernel richtap_rtp_work() likely exited after a FIFO underrun; restart cleanly.
+            if (!startExternalStream()) {
+                return;
+            }
+            slot = &mRtpMap[mExternalSlotIdx];
+        } else {
+            // Ring temporarily full; drop this frame to stay synchronized with live audio.
+            return;
+        }
+    } else {
+        mLastExternalSlotConsumedTime = now;
+    }
+
+    std::memcpy(slot->data, data, len);
+    slot->length = static_cast<int16_t>(len);
+    __atomic_store_n(&slot->status, kMmapBufDataValid, __ATOMIC_RELEASE);
+    mExternalSlotIdx = (mExternalSlotIdx + 1) % kRichtapMmapBufSum;
+    mRtpHardwareEndTime =
+            now + std::chrono::milliseconds(kRtpHardwareFifoMs + kRtpHardwareDrainSlackMs);
+}
+
+void Vibrator::externalAudioLoop() {
+    using nothing::haptics::HapticsPacketHeader;
+    using nothing::haptics::HapticsPacketType;
+    using nothing::haptics::kHapticsMaxPayloadBytes;
+    using nothing::haptics::kHapticsPacketMagic;
+
+    constexpr size_t kMaxFrameBytes = sizeof(HapticsPacketHeader) + kHapticsMaxPayloadBytes;
+    uint8_t rxBuf[kMaxFrameBytes * 2];
+    size_t rxLen = 0;
+    int clientFd = -1;
+
+    auto closeClient = [&]() {
+        if (clientFd >= 0) {
+            close(clientFd);
+            clientFd = -1;
+        }
+        rxLen = 0;
+        std::lock_guard lock(mMutex);
+        stopExternalRtpLocked();
+    };
+
+    while (true) {
+        bool externalRtpActive = false;
+        {
+            std::lock_guard lock(mMutex);
+            if (mStopping) {
+                break;
+            }
+            externalRtpActive = mExternalRtpActive;
+        }
+
+        struct pollfd fds[3];
+        nfds_t nfds = 0;
+        fds[nfds++] = {.fd = mExternalWakeFd, .events = POLLIN, .revents = 0};
+        fds[nfds++] = {.fd = mExternalListenFd, .events = POLLIN, .revents = 0};
+        if (clientFd >= 0) {
+            fds[nfds++] = {.fd = clientFd, .events = POLLIN, .revents = 0};
+        }
+
+        const int timeoutMs = externalRtpActive ? kExternalIdleTimeoutMs : -1;
+        const int rc = poll(fds, nfds, timeoutMs);
+        if (rc < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            LOG(ERROR) << "Vibrator HAL: external audio poll failed: " << strerror(errno);
+            break;
+        }
+
+        if (rc == 0) {
+            std::lock_guard lock(mMutex);
+            stopExternalRtpLocked();
+            continue;
+        }
+
+        if (fds[0].revents & POLLIN) {
+            uint64_t val = 0;
+            (void)read(mExternalWakeFd, &val, sizeof(val));
+            std::lock_guard lock(mMutex);
+            if (mStopping) {
+                break;
+            }
+        }
+
+        if (fds[1].revents & POLLIN) {
+            int newFd = accept4(mExternalListenFd, nullptr, nullptr, SOCK_NONBLOCK | SOCK_CLOEXEC);
+            if (newFd >= 0) {
+                closeClient();
+                clientFd = newFd;
+            }
+        }
+
+        if (nfds == 3 && (fds[2].revents & (POLLIN | POLLHUP | POLLERR))) {
+            while (clientFd >= 0) {
+                const ssize_t n = recv(clientFd, rxBuf + rxLen, sizeof(rxBuf) - rxLen, MSG_DONTWAIT);
+                if (n < 0) {
+                    if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                        break;
+                    }
+                    if (errno == EINTR) {
+                        continue;
+                    }
+                    closeClient();
+                    break;
+                }
+                if (n == 0) {
+                    closeClient();
+                    break;
+                }
+                rxLen += static_cast<size_t>(n);
+
+                size_t consumed = 0;
+                bool framingError = false;
+                while (rxLen - consumed >= sizeof(HapticsPacketHeader)) {
+                    HapticsPacketHeader hdr{};
+                    std::memcpy(&hdr, rxBuf + consumed, sizeof(hdr));
+                    if (hdr.magic != kHapticsPacketMagic || hdr.length > kHapticsMaxPayloadBytes) {
+                        LOG(WARNING) << "Vibrator HAL: invalid external haptics packet (magic=0x"
+                                     << std::hex << static_cast<unsigned>(hdr.magic) << std::dec
+                                     << ", len=" << hdr.length << ")";
+                        framingError = true;
+                        break;
+                    }
+                    const size_t frameSize = sizeof(HapticsPacketHeader) + hdr.length;
+                    if (rxLen - consumed < frameSize) {
+                        break;
+                    }
+
+                    const uint8_t* payload = rxBuf + consumed + sizeof(HapticsPacketHeader);
+                    {
+                        std::lock_guard lock(mMutex);
+                        if (hdr.type == static_cast<uint8_t>(HapticsPacketType::PCM_24K_S8) &&
+                            hdr.length > 0) {
+                            handleExternalPcmLocked(payload, hdr.length);
+                        } else if (hdr.type == static_cast<uint8_t>(HapticsPacketType::STOP)) {
+                            stopExternalRtpLocked();
+                        }
+                    }
+                    consumed += frameSize;
+                }
+
+                if (framingError) {
+                    closeClient();
+                    break;
+                }
+                if (consumed > 0) {
+                    const size_t remaining = rxLen - consumed;
+                    if (remaining > 0) {
+                        std::memmove(rxBuf, rxBuf + consumed, remaining);
+                    }
+                    rxLen = remaining;
+                }
+            }
+        }
+    }
+
+    closeClient();
+}
+
 ndk::ScopedAStatus Vibrator::getCapabilities(int32_t* _aidl_return) {
     *_aidl_return = IVibrator::CAP_ON_CALLBACK |
                     IVibrator::CAP_PERFORM_CALLBACK |
                     IVibrator::CAP_AMPLITUDE_CONTROL |
+                    IVibrator::CAP_EXTERNAL_CONTROL |
                     IVibrator::CAP_COMPOSE_EFFECTS |
-                    IVibrator::CAP_GET_RESONANT_FREQUENCY;
+                    IVibrator::CAP_GET_RESONANT_FREQUENCY |
+                    IVibrator::CAP_GET_Q_FACTOR;
     return ndk::ScopedAStatus::ok();
 }
 
@@ -1299,7 +1551,7 @@ ndk::ScopedAStatus Vibrator::off() {
     std::shared_ptr<IVibratorCallback> callback;
     {
         std::lock_guard lock(mMutex);
-        const bool wasRtp = mRtpActive;
+        const bool wasRtp = mRtpActive || mExternalRtpActive;
         const bool shouldStopHw = mRamActive || mLoopActive;
         ++mGeneration;
         mHasJob = false;
@@ -1518,8 +1770,38 @@ ndk::ScopedAStatus Vibrator::setAmplitude(float amplitude) {
     return ndk::ScopedAStatus::ok();
 }
 
-ndk::ScopedAStatus Vibrator::setExternalControl(bool /*enabled*/) {
-    return ndk::ScopedAStatus(AStatus_fromExceptionCode(EX_UNSUPPORTED_OPERATION));
+ndk::ScopedAStatus Vibrator::setExternalControl(bool enabled) {
+    LOG(INFO) << "Vibrator HAL: setExternalControl(" << (enabled ? "true" : "false") << ")";
+    std::shared_ptr<IVibratorCallback> prevCallback;
+    {
+        std::lock_guard lock(mMutex);
+        if (mExternalControl == enabled) {
+            return ndk::ScopedAStatus::ok();
+        }
+
+        ++mGeneration;
+        mHasJob = false;
+        mJobActive = false;
+        mIsOnMode = false;
+        prevCallback = std::move(mActiveCallback);
+
+        stopRtpLocked(/*force=*/mExternalRtpActive);
+        if (mRamActive || mLoopActive) {
+            stopHardwareLocked();
+            mRamActive = false;
+            mLoopActive = false;
+        }
+
+        mExternalControl = enabled;
+        if (enabled) {
+            ensureRtpReadyLocked();
+            setAutoBrakeLocked(false);
+            setGainLocked(kDefaultGain);
+        }
+    }
+    mCv.notify_all();
+    notifyCallback(prevCallback);
+    return ndk::ScopedAStatus::ok();
 }
 
 ndk::ScopedAStatus Vibrator::getCompositionDelayMax(int32_t* maxDelayMs) {
@@ -1800,8 +2082,9 @@ ndk::ScopedAStatus Vibrator::getResonantFrequency(float* resonantFreqHz) {
     return ndk::ScopedAStatus::ok();
 }
 
-ndk::ScopedAStatus Vibrator::getQFactor(float* /*qFactor*/) {
-    return ndk::ScopedAStatus(AStatus_fromExceptionCode(EX_UNSUPPORTED_OPERATION));
+ndk::ScopedAStatus Vibrator::getQFactor(float* qFactor) {
+    *qFactor = static_cast<float>(kLraNominalQ);
+    return ndk::ScopedAStatus::ok();
 }
 
 ndk::ScopedAStatus Vibrator::getFrequencyResolution(float* /*freqResolutionHz*/) {

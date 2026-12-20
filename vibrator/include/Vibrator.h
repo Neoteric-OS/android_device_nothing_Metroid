@@ -130,6 +130,7 @@ class Vibrator : public BnVibrator {
     mutable std::mutex mMutex;
     std::condition_variable mCv;
     std::thread mWorker;
+    std::thread mExternalThread;
 
     uint64_t mGeneration GUARDED_BY(mMutex) = 0;
     bool mStopping GUARDED_BY(mMutex) = false;
@@ -138,8 +139,13 @@ class Vibrator : public BnVibrator {
     bool mRamActive GUARDED_BY(mMutex) = false;
     bool mLoopActive GUARDED_BY(mMutex) = false;
     bool mRtpActive GUARDED_BY(mMutex) = false;
-    std::chrono::steady_clock::time_point mRtpHardwareEndTime GUARDED_BY(mMutex) =
-            std::chrono::steady_clock::time_point::min();
+    bool mExternalControl GUARDED_BY(mMutex) = false;
+    bool mExternalRtpActive GUARDED_BY(mMutex) = false;
+    size_t mExternalSlotIdx GUARDED_BY(mMutex) = 0;
+    std::chrono::steady_clock::time_point mLastExternalSlotConsumedTime GUARDED_BY(mMutex){};
+    std::chrono::steady_clock::time_point mRtpHardwareEndTime GUARDED_BY(mMutex){};
+    int mExternalListenFd = -1;
+    int mExternalWakeFd = -1;
     Job mPendingJob GUARDED_BY(mMutex);
     std::shared_ptr<IVibratorCallback> mActiveCallback GUARDED_BY(mMutex) = nullptr;
 
@@ -184,6 +190,9 @@ class Vibrator : public BnVibrator {
     void playLoopLocked(int32_t durationMs, uint8_t gain) REQUIRES(mMutex);
 
     void workerLoop();
+    void externalAudioLoop();
+    void handleExternalPcmLocked(const uint8_t* data, size_t len) REQUIRES(mMutex);
+    void stopExternalRtpLocked() REQUIRES(mMutex);
     static bool isTransientTapBurst(const std::vector<RtpEvent>& events);
     static std::vector<JobStep> buildRtpComposeSteps(const std::vector<CompositeEffect>& composite);
     static std::vector<JobStep> buildFallbackComposeSteps(

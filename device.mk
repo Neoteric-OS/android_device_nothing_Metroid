@@ -540,7 +540,8 @@ PRODUCT_PACKAGES += \
     libtinyxml2-v34 \
     libprocessgroup.vendor \
     libaudioutils_shim \
-    libofflineproc_shim
+    libofflineproc_shim \
+    libpal_haptics_shim
 
 # Shipping API level
 BOARD_SHIPPING_API_LEVEL := 202404

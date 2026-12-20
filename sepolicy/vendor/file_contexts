@@ -7,6 +7,7 @@
 
 # Vibrator
 /dev/aw86927_haptic                                                u:object_r:haptic_device:s0
+/dev/socket/vibrator_haptics                                       u:object_r:vendor_vibrator_haptics_socket:s0
 /vendor/bin/hw/android\.hardware\.vibrator-service\.nothing        u:object_r:hal_vibrator_default_exec:s0
 
 # Glyph Matrix & Lights HAL

@@ -1,0 +1,2 @@
+# Audio-coupled haptics IPC to AW8693x vibrator HAL
+unix_socket_connect(hal_audio_default, vendor_vibrator_haptics, hal_vibrator_default)

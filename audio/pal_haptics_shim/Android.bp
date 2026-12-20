@@ -1,0 +1,33 @@
+//
+// Copyright (C) 2026 The Android Open Source Project
+//
+// SPDX-License-Identifier: Apache-2.0
+//
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+cc_library_shared {
+    name: "libpal_haptics_shim",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: [
+        "pal_haptics_shim.cpp",
+    ],
+    include_dirs: [
+        "hardware/qcom-caf/sm8750/audio/pal/inc",
+    ],
+    header_libs: [
+        "libnothing_haptics_protocol_headers",
+    ],
+    shared_libs: [
+        "liblog",
+    ],
+    cflags: [
+        "-Wall",
+        "-Werror",
+        "-Wextra",
+        "-Wno-unused-parameter",
+    ],
+}

@@ -8,6 +8,12 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
+cc_library_headers {
+    name: "libnothing_haptics_protocol_headers",
+    vendor: true,
+    export_include_dirs: ["include"],
+}
+
 cc_binary {
     name: "android.hardware.vibrator-service.nothing",
     relative_install_path: "hw",

@@ -16,3 +16,6 @@ type vendor_leds_file, file_type, data_file_type;
 # Nothing Features
 type ntf_file, file_type;
 
+# Vibrator audio-coupled haptics socket
+type vendor_vibrator_haptics_socket, file_type;
+

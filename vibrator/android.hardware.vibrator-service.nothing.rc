@@ -15,3 +15,4 @@ service vendor.vibrator-nothing /vendor/bin/hw/android.hardware.vibrator-service
     class hal
     user system
     group system input
+    socket vibrator_haptics stream 0660 system audio
