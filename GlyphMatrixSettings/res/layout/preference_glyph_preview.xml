@@ -7,7 +7,6 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingHorizontal="16dp"
     android:paddingVertical="8dp">
 
     <!-- Black Background Preview Card -->
@@ -17,8 +16,7 @@
         android:layout_height="wrap_content"
         android:background="@drawable/bg_preview_card"
         android:clipToOutline="true"
-        android:paddingVertical="20dp"
-        android:paddingHorizontal="16dp">
+        android:paddingVertical="20dp">
 
         <com.nothing.thirdparty.ui.GlyphMatrixPreviewView
             android:id="@+id/glyph_matrix_preview"
