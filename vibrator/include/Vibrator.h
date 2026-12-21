@@ -138,10 +138,14 @@ class Vibrator : public BnVibrator {
     bool mJobActive GUARDED_BY(mMutex) = false;
     bool mRamActive GUARDED_BY(mMutex) = false;
     bool mLoopActive GUARDED_BY(mMutex) = false;
+    bool mSysfsWorkPending GUARDED_BY(mMutex) = false;
+    bool mLoopTimerActive GUARDED_BY(mMutex) = false;
     bool mRtpActive GUARDED_BY(mMutex) = false;
+    bool mRtpStreamActive GUARDED_BY(mMutex) = false;
     bool mExternalControl GUARDED_BY(mMutex) = false;
     bool mExternalRtpActive GUARDED_BY(mMutex) = false;
     size_t mExternalSlotIdx GUARDED_BY(mMutex) = 0;
+    std::chrono::steady_clock::time_point mLastSysfsWorkTime GUARDED_BY(mMutex){};
     std::chrono::steady_clock::time_point mLastExternalSlotConsumedTime GUARDED_BY(mMutex){};
     std::chrono::steady_clock::time_point mRtpHardwareEndTime GUARDED_BY(mMutex){};
     int mExternalListenFd = -1;
@@ -165,6 +169,7 @@ class Vibrator : public BnVibrator {
     int mRtpFd GUARDED_BY(mMutex) = -1;
     RichtapMmapBuf* mRtpMap GUARDED_BY(mMutex) = nullptr;
     size_t mRtpMapSize GUARDED_BY(mMutex) = 0;
+    std::vector<uint8_t> mRtpOneShotBuf GUARDED_BY(mMutex);
     bool mRtpInitAttempted GUARDED_BY(mMutex) = false;
     std::array<std::vector<int8_t>, kPrimitiveCount> mPrimitiveWaves;
 
@@ -186,6 +191,7 @@ class Vibrator : public BnVibrator {
     void setGainLocked(uint8_t gain) REQUIRES(mMutex);
     void setAutoBrakeLocked(bool enable) REQUIRES(mMutex);
     void stopHardwareLocked() REQUIRES(mMutex);
+    void drainSysfsWorkLocked() REQUIRES(mMutex);
     void playRamLocked(int waveIndex, uint8_t repeatCount, uint8_t gain) REQUIRES(mMutex);
     void playLoopLocked(int32_t durationMs, uint8_t gain) REQUIRES(mMutex);
 
