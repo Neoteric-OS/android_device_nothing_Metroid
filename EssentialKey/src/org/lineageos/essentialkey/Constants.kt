@@ -34,6 +34,7 @@ object Constants {
     const val ACTION_LOCKDOWN = 16
     const val ACTION_WALLET = 17
     const val ACTION_CAMERA_SHUTTER = 18
+    const val ACTION_CLEAR_NOTIFICATIONS = 19
 
     // Preference keys
     const val SHARED_PREFERENCES_NAME = "org.lineageos.essentialkey_preferences"

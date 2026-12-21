@@ -20,6 +20,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.ServiceManager
 import android.os.SystemClock
 import android.os.UserHandle
 import android.os.VibrationAttributes
@@ -33,6 +34,7 @@ import android.view.Display
 import android.view.KeyEvent
 import android.widget.Toast
 import com.android.internal.app.AssistUtils
+import com.android.internal.statusbar.IStatusBarService
 import java.util.concurrent.Executors
 
 class ActionExecutor(private val context: Context) {
@@ -176,6 +178,7 @@ class ActionExecutor(private val context: Context) {
                     Constants.ACTION_LOCKDOWN -> triggerLockdown()
                     Constants.ACTION_WALLET -> launchWallet()
                     Constants.ACTION_CAMERA_SHUTTER -> triggerCameraShutter()
+                    Constants.ACTION_CLEAR_NOTIFICATIONS -> clearAllNotifications()
                     else -> Log.w(Constants.TAG, "Unknown action: $action")
                 }
             } catch (e: Exception) {
@@ -483,6 +486,17 @@ class ActionExecutor(private val context: Context) {
             cachedInjectMethod?.invoke(cachedInputManager, event, 0)
         } catch (e: Exception) {
             Log.e(Constants.TAG, "Failed to inject camera key event", e)
+        }
+    }
+
+    private fun clearAllNotifications() {
+        try {
+            val statusBarService = IStatusBarService.Stub.asInterface(
+                ServiceManager.getService(Context.STATUS_BAR_SERVICE)
+            )
+            statusBarService?.onClearAllNotifications(ActivityManager.getCurrentUser())
+        } catch (e: Exception) {
+            Log.e(Constants.TAG, "Failed to clear all notifications", e)
         }
     }
 

@@ -22,6 +22,7 @@
         <item>@string/action_lockdown</item>
         <item>@string/action_wallet</item>
         <item>@string/action_camera_shutter</item>
+        <item>@string/action_clear_notifications</item>
     </string-array>
 
     <string-array name="essential_key_action_values">
@@ -42,5 +43,6 @@
         <item>16</item>
         <item>17</item>
         <item>18</item>
+        <item>19</item>
     </string-array>
 </resources>

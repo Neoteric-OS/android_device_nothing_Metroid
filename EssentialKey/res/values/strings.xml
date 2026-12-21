@@ -38,6 +38,7 @@
     <string name="action_lockdown">Lockdown</string>
     <string name="action_wallet">Open Wallet</string>
     <string name="action_camera_shutter">Camera Shutter</string>
+    <string name="action_clear_notifications">Clear All Notifications</string>
 
     <string name="mic_muted">Microphone muted</string>
     <string name="mic_unmuted">Microphone unmuted</string>
