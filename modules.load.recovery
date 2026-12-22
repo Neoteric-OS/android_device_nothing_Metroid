@@ -45,6 +45,7 @@ qcom_wdt_core.ko
 llcc-qcom.ko
 memory_dump_v2.ko
 minidump.ko
+thermal_minidump.ko
 qcom_logbuf_vendor_hooks.ko
 qcom_logbuf_boot_log.ko
 gic_intr_routing.ko
@@ -112,6 +113,7 @@ icc-debug.ko
 nothing_writeback_kmsg.ko
 nothing_error_report.ko
 nothing_virtual_ntc.ko
+nothing_restart_handler.ko
 qrtr.ko
 qrtr-gunyah.ko
 msm_sysstats.ko
@@ -289,10 +291,10 @@ nothing_disk_usage.ko
 nothing_task_meminfo.ko
 nothing_value_check.ko
 nothing_task_info.ko
-nothing_restart_handler.ko
 nothing_task_io.ko
 nothing_rdump.ko
 nothing_performance.ko
+nothing_kprobe.ko
 slimbus.ko
 slim-qcom-ngd-ctrl.ko
 hwmon.ko

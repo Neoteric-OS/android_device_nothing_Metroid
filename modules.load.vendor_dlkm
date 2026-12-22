@@ -174,10 +174,10 @@ nothing_disk_usage.ko
 nothing_task_meminfo.ko
 nothing_value_check.ko
 nothing_task_info.ko
-nothing_restart_handler.ko
 nothing_task_io.ko
 nothing_rdump.ko
 nothing_performance.ko
+nothing_kprobe.ko
 slimbus.ko
 slim-qcom-ngd-ctrl.ko
 hwmon.ko
