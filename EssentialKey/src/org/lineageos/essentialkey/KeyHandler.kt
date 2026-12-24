@@ -341,6 +341,7 @@ class KeyHandler(private val context: Context) : DeviceKeyHandler {
 
         if (longPressAction != Constants.ACTION_NONE) {
             val customApp = getPrefString(Constants.PREF_CUSTOM_APP_LONG)
+            val qsTileSpec = getPrefString(Constants.PREF_QS_TILE_LONG)
             val runnable = Runnable {
                 if (isPocketNear) return@Runnable
                 isLongPressTriggered = true
@@ -348,8 +349,16 @@ class KeyHandler(private val context: Context) : DeviceKeyHandler {
                     mainHandler.removeCallbacks(it)
                     pendingSinglePressRunnable = null
                 }
-                Log.d(Constants.TAG, "KeyHandler executing long press action: $longPressAction, app: $customApp")
-                actionExecutor.execute(longPressAction, customApp, VibrationEffect.EFFECT_HEAVY_CLICK)
+                Log.d(
+                    Constants.TAG,
+                    "KeyHandler executing long press action: $longPressAction, app: $customApp, tile: $qsTileSpec"
+                )
+                actionExecutor.execute(
+                    longPressAction,
+                    customApp,
+                    VibrationEffect.EFFECT_HEAVY_CLICK,
+                    qsTileSpec
+                )
             }
             longPressRunnable = runnable
             mainHandler.postDelayed(runnable, Constants.DEFAULT_LONG_PRESS_TIMEOUT_MS)
@@ -383,8 +392,17 @@ class KeyHandler(private val context: Context) : DeviceKeyHandler {
                 mainHandler.removeCallbacks(pendingSinglePressRunnable!!)
                 pendingSinglePressRunnable = null
                 val customApp = getPrefString(Constants.PREF_CUSTOM_APP_DOUBLE)
-                Log.d(Constants.TAG, "KeyHandler executing double press action: $doublePressAction, app: $customApp")
-                actionExecutor.execute(doublePressAction, customApp, VibrationEffect.EFFECT_DOUBLE_CLICK)
+                val qsTileSpec = getPrefString(Constants.PREF_QS_TILE_DOUBLE)
+                Log.d(
+                    Constants.TAG,
+                    "KeyHandler executing double press action: $doublePressAction, app: $customApp, tile: $qsTileSpec"
+                )
+                actionExecutor.execute(
+                    doublePressAction,
+                    customApp,
+                    VibrationEffect.EFFECT_DOUBLE_CLICK,
+                    qsTileSpec
+                )
             } else {
                 // First click -> schedule single press
                 val singlePressAction = getPrefInt(
@@ -392,12 +410,21 @@ class KeyHandler(private val context: Context) : DeviceKeyHandler {
                     Constants.ACTION_VOICE_ASSISTANT
                 )
                 val customApp = getPrefString(Constants.PREF_CUSTOM_APP_SINGLE)
+                val qsTileSpec = getPrefString(Constants.PREF_QS_TILE_SINGLE)
 
                 val runnable = Runnable {
                     if (isPocketNear) return@Runnable
                     pendingSinglePressRunnable = null
-                    Log.d(Constants.TAG, "KeyHandler executing single press action: $singlePressAction, app: $customApp")
-                    actionExecutor.execute(singlePressAction, customApp, VibrationEffect.EFFECT_CLICK)
+                    Log.d(
+                        Constants.TAG,
+                        "KeyHandler executing single press action: $singlePressAction, app: $customApp, tile: $qsTileSpec"
+                    )
+                    actionExecutor.execute(
+                        singlePressAction,
+                        customApp,
+                        VibrationEffect.EFFECT_CLICK,
+                        qsTileSpec
+                    )
                 }
                 pendingSinglePressRunnable = runnable
                 mainHandler.postDelayed(runnable, Constants.DEFAULT_DOUBLE_PRESS_TIMEOUT_MS)
@@ -409,8 +436,17 @@ class KeyHandler(private val context: Context) : DeviceKeyHandler {
                 Constants.ACTION_VOICE_ASSISTANT
             )
             val customApp = getPrefString(Constants.PREF_CUSTOM_APP_SINGLE)
-            Log.d(Constants.TAG, "KeyHandler executing immediate single press action: $singlePressAction, app: $customApp")
-            actionExecutor.execute(singlePressAction, customApp, VibrationEffect.EFFECT_CLICK)
+            val qsTileSpec = getPrefString(Constants.PREF_QS_TILE_SINGLE)
+            Log.d(
+                Constants.TAG,
+                "KeyHandler executing immediate single press action: $singlePressAction, app: $customApp, tile: $qsTileSpec"
+            )
+            actionExecutor.execute(
+                singlePressAction,
+                customApp,
+                VibrationEffect.EFFECT_CLICK,
+                qsTileSpec
+            )
         }
     }
 }

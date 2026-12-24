@@ -6,18 +6,25 @@
 package org.lineageos.essentialkey
 
 import android.app.ActivityManager
+import android.app.ActivityOptions
 import android.app.KeyguardManager
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.SearchManager
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
+import android.os.Binder
 import android.os.Bundle
 import android.os.Handler
+import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.ServiceManager
@@ -29,13 +36,22 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.MediaStore
 import android.provider.Settings
+import android.service.quicksettings.IQSService
+import android.service.quicksettings.IQSTileService
+import android.service.quicksettings.Tile
+import android.service.quicksettings.TileService
 import android.util.Log
 import android.view.Display
 import android.view.KeyEvent
+import android.view.WindowManager
+import android.view.WindowManagerGlobal
 import android.widget.Toast
 import com.android.internal.app.AssistUtils
+import com.android.internal.policy.IKeyguardDismissCallback
 import com.android.internal.statusbar.IStatusBarService
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 class ActionExecutor(private val context: Context) {
     private val audioManager = context.getSystemService(AudioManager::class.java)
@@ -152,11 +168,15 @@ class ActionExecutor(private val context: Context) {
     fun execute(
         action: Int,
         customAppPackage: String? = null,
-        hapticEffect: Int = VibrationEffect.EFFECT_CLICK
+        hapticEffect: Int = VibrationEffect.EFFECT_CLICK,
+        qsTileSpec: String? = null
     ) {
         if (action == Constants.ACTION_NONE) return
 
-        Log.d(Constants.TAG, "ActionExecutor.execute: action=$action, customAppPackage=$customAppPackage")
+        Log.d(
+            Constants.TAG,
+            "ActionExecutor.execute: action=$action, customAppPackage=$customAppPackage, qsTileSpec=$qsTileSpec"
+        )
         vibrate(hapticEffect)
 
         executorService.submit {
@@ -179,6 +199,7 @@ class ActionExecutor(private val context: Context) {
                     Constants.ACTION_WALLET -> launchWallet()
                     Constants.ACTION_CAMERA_SHUTTER -> triggerCameraShutter()
                     Constants.ACTION_CLEAR_NOTIFICATIONS -> clearAllNotifications()
+                    Constants.ACTION_TOGGLE_QS_TILE -> toggleQsTile(qsTileSpec)
                     else -> Log.w(Constants.TAG, "Unknown action: $action")
                 }
             } catch (e: Exception) {
@@ -497,6 +518,255 @@ class ActionExecutor(private val context: Context) {
             statusBarService?.onClearAllNotifications(ActivityManager.getCurrentUser())
         } catch (e: Exception) {
             Log.e(Constants.TAG, "Failed to clear all notifications", e)
+        }
+    }
+
+    private fun toggleQsTile(spec: String?) {
+        if (spec.isNullOrBlank()) {
+            Log.w(Constants.TAG, "No QS tile selected")
+            return
+        }
+
+        if (QsTileHelper.isCustomSpec(spec)) {
+            val component = QsTileHelper.extractComponentName(spec)
+            if (component != null) {
+                toggleCustomQsTile(component)
+            } else {
+                Log.w(Constants.TAG, "Invalid custom QS tile spec: $spec")
+            }
+        } else {
+            try {
+                val statusBarService = IStatusBarService.Stub.asInterface(
+                    ServiceManager.getService(Context.STATUS_BAR_SERVICE)
+                )
+                statusBarService?.clickTileBySpec(spec)
+            } catch (e: Exception) {
+                Log.e(Constants.TAG, "Failed to toggle system QS tile: $spec", e)
+            }
+        }
+    }
+
+    private fun toggleCustomQsTile(componentName: ComponentName) {
+        val userId = ActivityManager.getCurrentUser()
+        val userHandle = UserHandle.of(userId)
+        val tileToken = Binder()
+        val clickToken = Binder()
+        val tile = Tile()
+
+        val boundWithOurService = AtomicBoolean(false)
+        val tokenAdded = AtomicBoolean(false)
+        val dialogShown = AtomicBoolean(false)
+        val waitingForUnlock = AtomicBoolean(false)
+        val cleanedUp = AtomicBoolean(false)
+        val serviceRef = AtomicReference<IQSTileService?>(null)
+        val connectionRef = AtomicReference<ServiceConnection?>(null)
+
+        fun cleanup() {
+            if (!cleanedUp.compareAndSet(false, true)) return
+            mainHandler.post {
+                val tileService = serviceRef.getAndSet(null)
+                if (boundWithOurService.get()) {
+                    try {
+                        tileService?.onStopListening()
+                    } catch (_: Exception) {}
+                }
+                if (tokenAdded.compareAndSet(true, false)) {
+                    try {
+                        WindowManagerGlobal.getWindowManagerService()
+                            ?.removeWindowToken(clickToken, Display.DEFAULT_DISPLAY)
+                    } catch (_: Exception) {}
+                }
+                connectionRef.getAndSet(null)?.let { conn ->
+                    try {
+                        context.unbindService(conn)
+                    } catch (_: Exception) {}
+                }
+            }
+        }
+
+        val iqsService = object : IQSService.Stub() {
+            override fun getTile(token: IBinder?): Tile {
+                boundWithOurService.set(true)
+                return tile
+            }
+
+            override fun updateQsTile(updatedTile: Tile?, service: IBinder?) {
+                if (updatedTile != null) {
+                    tile.state = updatedTile.state
+                    tile.label = updatedTile.label
+                    tile.subtitle = updatedTile.subtitle
+                }
+            }
+
+            override fun updateStatusIcon(tile: IBinder?, icon: Icon?, contentDescription: String?) {}
+
+            override fun onShowDialog(tile: IBinder?) {
+                dialogShown.set(true)
+                wakeUpIfNeeded()
+            }
+
+            override fun onStartActivity(tile: IBinder?) {
+                wakeUpIfNeeded()
+            }
+
+            override fun startActivity(tile: IBinder?, pendingIntent: PendingIntent?) {
+                if (pendingIntent == null) return
+                wakeUpIfNeeded()
+                try {
+                    val options = ActivityOptions.makeBasic()
+                        .setPendingIntentBackgroundActivityStartMode(
+                            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS
+                        )
+                        .toBundle()
+                    pendingIntent.send(options)
+                } catch (e: Exception) {
+                    Log.e(Constants.TAG, "Failed to send tile PendingIntent for $componentName", e)
+                }
+            }
+
+            override fun isLocked(): Boolean = keyguardManager?.isKeyguardLocked == true
+
+            override fun isSecure(): Boolean = keyguardManager?.isKeyguardSecure == true
+
+            override fun startUnlockAndRun(tile: IBinder?) {
+                if (keyguardManager?.isKeyguardLocked != true) {
+                    try {
+                        serviceRef.get()?.onUnlockComplete()
+                    } catch (e: Exception) {
+                        Log.w(Constants.TAG, "Failed to deliver onUnlockComplete for $componentName", e)
+                    }
+                    mainHandler.postDelayed({ cleanup() }, 1500L)
+                    return
+                }
+
+                waitingForUnlock.set(true)
+                wakeUpIfNeeded()
+                try {
+                    WindowManagerGlobal.getWindowManagerService()?.dismissKeyguard(
+                        object : IKeyguardDismissCallback.Stub() {
+                            override fun onDismissSucceeded() {
+                                waitingForUnlock.set(false)
+                                try {
+                                    serviceRef.get()?.onUnlockComplete()
+                                } catch (e: Exception) {
+                                    Log.w(Constants.TAG, "Failed to run unlock callback for $componentName", e)
+                                }
+                                mainHandler.postDelayed({
+                                    if (!dialogShown.get()) cleanup()
+                                }, 1500L)
+                            }
+
+                            override fun onDismissError() {
+                                waitingForUnlock.set(false)
+                                cleanup()
+                            }
+
+                            override fun onDismissCancelled() {
+                                waitingForUnlock.set(false)
+                                cleanup()
+                            }
+                        },
+                        null
+                    )
+                } catch (e: Exception) {
+                    waitingForUnlock.set(false)
+                    Log.e(Constants.TAG, "Failed to dismiss keyguard for $componentName", e)
+                    cleanup()
+                }
+            }
+
+            override fun onDialogHidden(tile: IBinder?) {
+                dialogShown.set(false)
+                cleanup()
+            }
+
+            override fun onStartSuccessful(tile: IBinder?) {}
+        }
+
+        val connection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                if (cleanedUp.get()) {
+                    cleanup()
+                    return
+                }
+                val tileService = IQSTileService.Stub.asInterface(service)
+                if (tileService == null) {
+                    cleanup()
+                    return
+                }
+                serviceRef.set(tileService)
+
+                try {
+                    tileService.onStartListening()
+                } catch (e: Exception) {
+                    Log.e(Constants.TAG, "Failed onStartListening for $componentName", e)
+                    cleanup()
+                    return
+                }
+
+                mainHandler.postDelayed({
+                    if (cleanedUp.get()) return@postDelayed
+                    try {
+                        WindowManagerGlobal.getWindowManagerService()?.addWindowToken(
+                            clickToken,
+                            WindowManager.LayoutParams.TYPE_QS_DIALOG,
+                            Display.DEFAULT_DISPLAY,
+                            null
+                        )
+                        tokenAdded.set(true)
+                    } catch (_: Exception) {}
+
+                    try {
+                        tileService.onClick(clickToken)
+                    } catch (e: Exception) {
+                        Log.e(Constants.TAG, "Failed onClick for $componentName", e)
+                        cleanup()
+                        return@postDelayed
+                    }
+
+                    mainHandler.postDelayed({
+                        if (!dialogShown.get() && !waitingForUnlock.get()) {
+                            cleanup()
+                        }
+                    }, 1500L)
+                }, 80L)
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {
+                cleanup()
+            }
+
+            override fun onBindingDied(name: ComponentName?) {
+                cleanup()
+            }
+
+            override fun onNullBinding(name: ComponentName?) {
+                cleanup()
+            }
+        }
+        connectionRef.set(connection)
+
+        val intent = Intent(TileService.ACTION_QS_TILE).apply {
+            component = componentName
+            putExtra(TileService.EXTRA_SERVICE, iqsService.asBinder())
+            putExtra(TileService.EXTRA_TOKEN, tileToken)
+        }
+
+        try {
+            val flags = Context.BIND_AUTO_CREATE or
+                Context.BIND_FOREGROUND_SERVICE_WHILE_AWAKE or
+                Context.BIND_ALLOW_BACKGROUND_ACTIVITY_STARTS
+            val bound = context.bindServiceAsUser(intent, connection, flags, userHandle)
+            if (!bound) {
+                Log.w(Constants.TAG, "Failed to bind custom QS tile: $componentName")
+                cleanup()
+                return
+            }
+            // Safety timeout to guarantee we never leak a bound TileService
+            mainHandler.postDelayed({ cleanup() }, 30_000L)
+        } catch (e: Exception) {
+            Log.e(Constants.TAG, "Error binding custom QS tile: $componentName", e)
+            cleanup()
         }
     }
 

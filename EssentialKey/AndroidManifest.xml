@@ -31,6 +31,9 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <intent>
+            <action android:name="android.service.quicksettings.action.QS_TILE" />
+        </intent>
     </queries>
 
     <application
@@ -101,6 +104,14 @@
         <activity
             android:name=".AppPickerActivity"
             android:label="@string/select_app_title"
+            android:exported="false"
+            android:configChanges="orientation|screenSize"
+            android:theme="@style/Theme.SubSettingsBase.Expressive" />
+
+        <!-- QS Tile Picker Activity -->
+        <activity
+            android:name=".QsTilePickerActivity"
+            android:label="@string/select_qs_tile_title"
             android:exported="false"
             android:configChanges="orientation|screenSize"
             android:theme="@style/Theme.SubSettingsBase.Expressive" />

@@ -35,6 +35,7 @@ object Constants {
     const val ACTION_WALLET = 17
     const val ACTION_CAMERA_SHUTTER = 18
     const val ACTION_CLEAR_NOTIFICATIONS = 19
+    const val ACTION_TOGGLE_QS_TILE = 20
 
     // Preference keys
     const val SHARED_PREFERENCES_NAME = "org.lineageos.essentialkey_preferences"
@@ -46,6 +47,10 @@ object Constants {
     const val PREF_CUSTOM_APP_SINGLE = "essential_key_custom_app_single"
     const val PREF_CUSTOM_APP_DOUBLE = "essential_key_custom_app_double"
     const val PREF_CUSTOM_APP_LONG = "essential_key_custom_app_long"
+
+    const val PREF_QS_TILE_SINGLE = "essential_key_qs_tile_single"
+    const val PREF_QS_TILE_DOUBLE = "essential_key_qs_tile_double"
+    const val PREF_QS_TILE_LONG = "essential_key_qs_tile_long"
 
     const val PREF_HAPTIC_FEEDBACK = "essential_key_haptic_feedback"
     const val PREF_MISTOUCH_PREVENTION = "essential_key_mistouch_prevention"

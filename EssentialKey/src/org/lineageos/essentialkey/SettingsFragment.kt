@@ -19,12 +19,14 @@ import androidx.preference.PreferenceCategory
 import androidx.preference.SwitchPreferenceCompat
 import com.android.settingslib.widget.MainSwitchPreference
 import com.android.settingslib.widget.SettingsBasePreferenceFragment
+import java.util.concurrent.Executors
 
 class SettingsFragment : SettingsBasePreferenceFragment(),
     Preference.OnPreferenceChangeListener,
     CompoundButton.OnCheckedChangeListener {
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val bgExecutor = Executors.newSingleThreadExecutor()
 
     private lateinit var enabledPref: MainSwitchPreference
     private lateinit var singlePressPref: ListPreference
@@ -34,6 +36,10 @@ class SettingsFragment : SettingsBasePreferenceFragment(),
     private lateinit var singleAppPref: Preference
     private lateinit var doubleAppPref: Preference
     private lateinit var longAppPref: Preference
+
+    private lateinit var singleQsTilePref: Preference
+    private lateinit var doubleQsTilePref: Preference
+    private lateinit var longQsTilePref: Preference
 
     private var actionsCategory: PreferenceCategory? = null
     private var smartContextCategory: PreferenceCategory? = null
@@ -59,6 +65,10 @@ class SettingsFragment : SettingsBasePreferenceFragment(),
         singleAppPref = findPreference(Constants.PREF_CUSTOM_APP_SINGLE)!!
         doubleAppPref = findPreference(Constants.PREF_CUSTOM_APP_DOUBLE)!!
         longAppPref = findPreference(Constants.PREF_CUSTOM_APP_LONG)!!
+
+        singleQsTilePref = findPreference(Constants.PREF_QS_TILE_SINGLE)!!
+        doubleQsTilePref = findPreference(Constants.PREF_QS_TILE_DOUBLE)!!
+        longQsTilePref = findPreference(Constants.PREF_QS_TILE_LONG)!!
 
         actionsCategory = findPreference("category_actions")
         smartContextCategory = findPreference("category_smart_context")
@@ -88,6 +98,10 @@ class SettingsFragment : SettingsBasePreferenceFragment(),
         setupAppPickerPreference(doubleAppPref, Constants.PREF_CUSTOM_APP_DOUBLE)
         setupAppPickerPreference(longAppPref, Constants.PREF_CUSTOM_APP_LONG)
 
+        setupQsTilePickerPreference(singleQsTilePref, Constants.PREF_QS_TILE_SINGLE)
+        setupQsTilePickerPreference(doubleQsTilePref, Constants.PREF_QS_TILE_DOUBLE)
+        setupQsTilePickerPreference(longQsTilePref, Constants.PREF_QS_TILE_LONG)
+
         updateEnabledState(isEnabled)
         updateAppPreferencesVisibility()
         updateAppSummaries()
@@ -99,6 +113,11 @@ class SettingsFragment : SettingsBasePreferenceFragment(),
     override fun onResume() {
         super.onResume()
         updateAppSummaries()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        bgExecutor.shutdownNow()
     }
 
     override fun onCheckedChanged(buttonView: CompoundButton, isChecked: Boolean) {
@@ -139,6 +158,16 @@ class SettingsFragment : SettingsBasePreferenceFragment(),
         }
     }
 
+    private fun setupQsTilePickerPreference(pref: Preference, key: String) {
+        pref.setOnPreferenceClickListener {
+            val intent = Intent(requireContext(), QsTilePickerActivity::class.java).apply {
+                putExtra(QsTilePickerActivity.EXTRA_PREF_KEY, key)
+            }
+            startActivity(intent)
+            true
+        }
+    }
+
     private fun updateAppPreferencesVisibility() {
         val singleVal = singlePressPref.value?.toIntOrNull() ?: Constants.ACTION_VOICE_ASSISTANT
         val doubleVal = doublePressPref.value?.toIntOrNull() ?: Constants.ACTION_CAMERA
@@ -147,6 +176,10 @@ class SettingsFragment : SettingsBasePreferenceFragment(),
         singleAppPref.isVisible = (singleVal == Constants.ACTION_LAUNCH_APP)
         doubleAppPref.isVisible = (doubleVal == Constants.ACTION_LAUNCH_APP)
         longAppPref.isVisible = (longVal == Constants.ACTION_LAUNCH_APP)
+
+        singleQsTilePref.isVisible = (singleVal == Constants.ACTION_TOGGLE_QS_TILE)
+        doubleQsTilePref.isVisible = (doubleVal == Constants.ACTION_TOGGLE_QS_TILE)
+        longQsTilePref.isVisible = (longVal == Constants.ACTION_TOGGLE_QS_TILE)
     }
 
     private fun updateAppSummaries() {
@@ -180,6 +213,39 @@ class SettingsFragment : SettingsBasePreferenceFragment(),
         singleAppPref.summary = getAppLabel(singlePkg)
         doubleAppPref.summary = getAppLabel(doublePkg)
         longAppPref.summary = getAppLabel(longPkg)
+
+        val ctx = requireContext()
+        val singleTile = all[Constants.PREF_QS_TILE_SINGLE] as? String
+        val doubleTile = all[Constants.PREF_QS_TILE_DOUBLE] as? String
+        val longTile = all[Constants.PREF_QS_TILE_LONG] as? String
+
+        val singleLabel = QsTileHelper.getCachedTileLabel(ctx, singleTile)
+        val doubleLabel = QsTileHelper.getCachedTileLabel(ctx, doubleTile)
+        val longLabel = QsTileHelper.getCachedTileLabel(ctx, longTile)
+
+        singleQsTilePref.summary = singleLabel ?: singleTile ?: getString(R.string.no_qs_tile_selected)
+        doubleQsTilePref.summary = doubleLabel ?: doubleTile ?: getString(R.string.no_qs_tile_selected)
+        longQsTilePref.summary = longLabel ?: longTile ?: getString(R.string.no_qs_tile_selected)
+
+        val needsSystemQuery = (singleLabel == null && !singleTile.isNullOrBlank()) ||
+            (doubleLabel == null && !doubleTile.isNullOrBlank()) ||
+            (longLabel == null && !longTile.isNullOrBlank())
+
+        if (needsSystemQuery) {
+            bgExecutor.submit {
+                QsTileHelper.querySystemTiles()
+                mainHandler.post {
+                    if (!isAdded) return@post
+                    val currentCtx = context ?: return@post
+                    singleQsTilePref.summary = QsTileHelper.getCachedTileLabel(currentCtx, singleTile)
+                        ?: singleTile ?: getString(R.string.no_qs_tile_selected)
+                    doubleQsTilePref.summary = QsTileHelper.getCachedTileLabel(currentCtx, doubleTile)
+                        ?: doubleTile ?: getString(R.string.no_qs_tile_selected)
+                    longQsTilePref.summary = QsTileHelper.getCachedTileLabel(currentCtx, longTile)
+                        ?: longTile ?: getString(R.string.no_qs_tile_selected)
+                }
+            }
+        }
     }
 
     private fun syncPrefToSettings(key: String, value: Any?) {
@@ -226,6 +292,18 @@ class SettingsFragment : SettingsBasePreferenceFragment(),
         syncPrefToSettings(
             Constants.PREF_CUSTOM_APP_LONG,
             sp.getString(Constants.PREF_CUSTOM_APP_LONG, null)
+        )
+        syncPrefToSettings(
+            Constants.PREF_QS_TILE_SINGLE,
+            sp.getString(Constants.PREF_QS_TILE_SINGLE, null)
+        )
+        syncPrefToSettings(
+            Constants.PREF_QS_TILE_DOUBLE,
+            sp.getString(Constants.PREF_QS_TILE_DOUBLE, null)
+        )
+        syncPrefToSettings(
+            Constants.PREF_QS_TILE_LONG,
+            sp.getString(Constants.PREF_QS_TILE_LONG, null)
         )
         syncPrefToSettings(
             Constants.PREF_MISTOUCH_PREVENTION,

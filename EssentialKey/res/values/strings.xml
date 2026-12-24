@@ -39,6 +39,7 @@
     <string name="action_wallet">Open Wallet</string>
     <string name="action_camera_shutter">Camera Shutter</string>
     <string name="action_clear_notifications">Clear All Notifications</string>
+    <string name="action_toggle_qs_tile">Toggle QS Tile</string>
 
     <string name="mic_muted">Microphone muted</string>
     <string name="mic_unmuted">Microphone unmuted</string>
@@ -56,6 +57,16 @@
     <string name="custom_app_long_title">App for long press</string>
     <string name="select_app_title">Choose an application</string>
     <string name="no_app_selected">No application selected</string>
+
+    <!-- QS Tile Picker -->
+    <string name="qs_tile_single_title">QS tile for single press</string>
+    <string name="qs_tile_double_title">QS tile for double press</string>
+    <string name="qs_tile_long_title">QS tile for long press</string>
+    <string name="select_qs_tile_title">Choose a QS tile</string>
+    <string name="no_qs_tile_selected">No QS tile selected</string>
+    <string name="qs_tile_section_system">System tiles</string>
+    <string name="qs_tile_section_custom">App tiles</string>
+    <string name="qs_tile_system_subtitle">System Quick Settings tile</string>
 
     <!-- Mistouch & Behavior -->
     <string name="mistouch_prevention_title">Pocket detection</string>
