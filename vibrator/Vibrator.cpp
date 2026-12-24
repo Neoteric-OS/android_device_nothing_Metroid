@@ -79,10 +79,14 @@ static_assert(offsetof(RichtapMmapBuf, data) == 24, "RichtapMmapBuf layout misma
 // AW8693x RTP sample rate (configured via AW_PWM_24K in haptic_hv.c)
 static constexpr int32_t kRtpSampleRateHz    = 24000;
 static constexpr int32_t kRtpSamplesPerMs    = kRtpSampleRateHz / 1000;  // 24 samples/ms
-static constexpr int32_t kRtpMaxInlineGapMs  = 200;
+static constexpr int32_t kRtpMaxInlineGapMs  = 20;   // split longer pauses so 9 V boost shuts off & I2C doesn't stall on zeros
 static constexpr int32_t kRtpDrainMarginMs   = 2;
+static constexpr int32_t kRtpMinUninterruptibleMs = 15;  // let CLICK/TICK/LOW_TICK finish software active-braking tail
+static constexpr int32_t kRtpOneShotI2cBytesPerMs = 85;  // conservative AW8693x I2C write rate (~700-800 kHz)
 static constexpr int32_t kRtpHardwareFifoMs  = 90;  // 2048-byte AW8693x SRAM FIFO (~85.3 ms @ 24 kHz)
 static constexpr int32_t kRtpHardwareDrainSlackMs = 40;  // kernel workqueue + RTP_GO startup slack
+static constexpr int32_t kRtpSilentFlushSamples = 48;    // 2 ms @ 24 kHz silent zero flush
+static constexpr int32_t kRtpSilentFlushWaitMs  = 3;     // wait for zero flush to hit FF_EMPTY
 static constexpr int32_t kSysfsWorkDrainMs   = 6;   // wait for async kernel vibrator_work before RTP
 static constexpr int32_t kSysfsTimerDrainMs  = 12;  // upper bound while loop hrtimer is cancelling
 static constexpr int32_t kExternalIdleTimeoutMs = 150;   // stop RTP boost if audio stream goes idle
@@ -90,11 +94,11 @@ static constexpr int32_t kExternalStallRestartMs = 150;  // restart RTP worker i
 static constexpr float kRtpScaleExponent        = 0.72f;
 static constexpr float kRtpSilentScaleThreshold = 0.015f;
 static constexpr float kRtpQuietAccentRatio     = 0.5f;
-// Quiet quick rise/fall accents attached to a tap run on the boosted transient gain path, which
-// scales linearly. Lift them in software as well: keep the longer rise close to its previous feel
-// and make the compact fall land with more authority.
-static constexpr float kRtpQuietAccentRiseBoost = 1.7f;
-static constexpr float kRtpQuietAccentFallBoost = 2.8f;
+// Quiet quick rise/fall accents attached to a tap (e.g. lockscreen shortcut toggle) run on the
+// boosted transient gain path, which scales linearly. Give QUICK_FALL a higher lift because its
+// peak immediately follows the leading TICK and gets partially masked by it.
+static constexpr float kRtpQuietAccentRiseBoost = 1.6f;
+static constexpr float kRtpQuietAccentFallBoost = 2.9f;
 static constexpr double kLraNominalQ            = 8.0;
 
 // Hardware boost voltage (matches AW_LCC_DEFAULT_BST_9V in haptic_hv.h / aw8693x.c)
@@ -145,15 +149,17 @@ static constexpr int32_t kRamThudDurationMs     = 25;  // 3 cycles of Wave 4 (17
 static constexpr uint8_t kThudRepeatCount       = 2;   // repeat=2 => 3 cycles
 static constexpr int32_t kDoubleClickGapMs      = 75;  // 15 + 75 = 90 ms pulse-to-pulse
 
-// Pixel CS40L26-calibrated composition primitive durations in ms (synthesized at 24 kHz in RTP)
+// Pixel CS40L26-calibrated composition primitive & prebaked RTP durations in ms (24 kHz RTP)
 static constexpr int32_t kPrimClickDurationMs     = 12;
-static constexpr int32_t kPrimLightTickDurationMs = 9;
+static constexpr int32_t kPrimLightTickDurationMs = 8;
 static constexpr int32_t kPrimLowTickDurationMs   = 12;
-static constexpr int32_t kPrimThudDurationMs      = 35;
-static constexpr int32_t kPrimQuickRiseDurationMs = 60;
-static constexpr int32_t kPrimSlowRiseDurationMs  = 120;
-static constexpr int32_t kPrimQuickFallDurationMs = 40;   // compact trailing accent
-static constexpr int32_t kPrimSpinDurationMs      = 130;
+static constexpr int32_t kPrimThudDurationMs      = 50;
+static constexpr int32_t kPrimQuickRiseDurationMs = 150;
+static constexpr int32_t kPrimSlowRiseDurationMs  = 500;
+static constexpr int32_t kPrimQuickFallDurationMs = 100;
+static constexpr int32_t kPrimSpinDurationMs      = 133;
+static constexpr int32_t kRtpHeavyClickDurationMs = 14;
+static constexpr int32_t kRtpPopDurationMs        = 12;
 
 // Max duration for short/keyboard one-shot clicks (use single boosted RAM click)
 static constexpr int32_t kShortDurationMs = 100;
@@ -332,13 +338,19 @@ std::vector<int8_t> synthChirp(int32_t totalMs, double activeMs, double freqStar
     const double fadeOutSec = fadeOutMs / 1000.0;
     const double denom = static_cast<double>(activeSamples - 1);
 
+    const bool falling = (ampStart > ampEnd);
     for (size_t i = 0; i < activeSamples; ++i) {
         const double t = static_cast<double>(i) * dt;
         const double u = static_cast<double>(i) / denom;
         const double freq = freqStartHz + (freqEndHz - freqStartHz) * u;
         phase += kTwoPi * freq * dt;
 
-        const double amp = ampStart + (ampEnd - ampStart) * (u * (0.4 + 0.6 * u));
+        // Mirror the rise curve for falling chirps with a tighter decay (w^1.4) so the release
+        // snaps down cleanly above the sluggish sub-resonant zone with zero lingering tail.
+        const double w = falling ? (1.0 - u) : u;
+        const double curve = falling ? std::pow(w, 1.4) : (w * (0.35 + 0.65 * w));
+        const double amp = falling ? (ampEnd + (ampStart - ampEnd) * curve)
+                                   : (ampStart + (ampEnd - ampStart) * curve);
         double edge = 1.0;
         if (fadeInSec > 0.0 && t < fadeInSec) {
             const double s = std::sin(0.5 * kPi * (t / fadeInSec));
@@ -353,7 +365,8 @@ std::vector<int8_t> synthChirp(int32_t totalMs, double activeMs, double freqStar
     return inverseLraDrive(targetX, totalMs, f0Hz, peakAmp);
 }
 
-// Synthesize a Pixel-style SPIN (symmetric rise -> center resonant accent -> fall momentum sweep).
+// Synthesize a Pixel CS40L26-style SPIN (133 ms two-lobe rotational "whirr-whirr" momentum sweep
+// matching AOSP MSDL SPIN_TIMINGS: ~44 ms lobe -> ~40 ms valley -> ~44 ms lobe).
 std::vector<int8_t> synthSpin(int32_t totalMs, double f0Hz) {
     const size_t totalSamples = static_cast<size_t>(totalMs) * kRtpSamplesPerMs;
     const size_t activeSamples =
@@ -365,21 +378,28 @@ std::vector<int8_t> synthSpin(int32_t totalMs, double f0Hz) {
     std::vector<double> targetX(activeSamples, 0.0);
     double phase = 0.0;
     const double dt = 1.0 / static_cast<double>(kRtpSampleRateHz);
-    const double denom = static_cast<double>(activeSamples - 1);
+    constexpr double kLobeSec = 0.044;
+    constexpr double kGapSec  = 0.040;
 
     for (size_t i = 0; i < activeSamples; ++i) {
-        const double u = static_cast<double>(i) / denom;
-        const double arch = std::max(0.0, std::sin(kPi * u));
-        // Sweep smoothly from sub-resonant up through F0 at the center and back down.
-        const double freq = f0Hz * (0.65 + 0.37 * arch);
+        const double t = static_cast<double>(i) * dt;
+        double freq = f0Hz * 0.70;
+        double env = 0.0;
+        if (t < kLobeSec) {
+            const double u = t / kLobeSec;
+            const double arch = std::max(0.0, std::sin(kPi * u));
+            freq = f0Hz * (0.70 + 0.32 * arch);
+            env = std::pow(arch, 1.6);
+        } else if (t >= kLobeSec + kGapSec) {
+            const double u = std::min(1.0, (t - (kLobeSec + kGapSec)) / kLobeSec);
+            const double arch = std::max(0.0, std::sin(kPi * u));
+            freq = f0Hz * (0.70 + 0.32 * arch);
+            env = std::pow(arch, 1.6);
+        }
         phase += kTwoPi * freq * dt;
-
-        const double centerDist = (u - 0.5) / 0.14;
-        const double accent = 0.75 + 0.25 * std::exp(-(centerDist * centerDist));
-        const double env = std::pow(arch, 1.8) * accent;
         targetX[i] = env * std::sin(phase);
     }
-    return inverseLraDrive(targetX, totalMs, f0Hz, 65.0);
+    return inverseLraDrive(targetX, totalMs, f0Hz, 48.0);
 }
 
 std::vector<uint8_t> buildRampGains(const std::vector<float>& profile, float scale,
@@ -491,36 +511,44 @@ void Vibrator::initPrimitiveWaves() {
     };
 
     // Pixel CS40L26-calibrated 24 kHz active-braked primitive templates anchored to calibrated F0:
-    // - CLICK: razor-crisp active-braked mechanical snap (~209 -> 178 Hz, stops in ~8.4 ms)
+    // - CLICK (12 ms): razor-crisp active-braked mechanical snap (~209 -> 178 Hz, stops in ~8.5 ms)
     setWave(CompositePrimitive::CLICK,
             synthCrispPulse(kPrimClickDurationMs, 8.5, f0 * 1.20, f0 * 1.02, f0, 127.0, true, 0.0));
-    // - LIGHT_TICK (TICK): bright, crisp upbeat tick (~230 -> 200 Hz, ~66% of CLICK punch)
+    // - LIGHT_TICK (8 ms): light, airy high-pitched micro-tap (~230 -> 200 Hz, ~53% of CLICK G)
     setWave(CompositePrimitive::LIGHT_TICK,
-            synthCrispPulse(kPrimLightTickDurationMs, 7.5, f0 * 1.32, f0 * 1.15, f0, 84.0, false,
+            synthCrispPulse(kPrimLightTickDurationMs, 6.5, f0 * 1.32, f0 * 1.15, f0, 82.0, false,
                             0.0));
-    // - LOW_TICK: crisp, ultra-tight warm tick (~174 -> 153 Hz, stops in ~6 ms, ~60% of CLICK)
+    // - LOW_TICK (12 ms): crisp, ultra-tight warm tick (~174 -> 153 Hz, stops in ~6.5 ms)
     setWave(CompositePrimitive::LOW_TICK,
             synthCrispPulse(kPrimLowTickDurationMs, 6.5, f0 * 1.00, f0 * 0.88, f0, 64.0, false,
                             0.0));
-    // - THUD: deep downward-sweeping sub-resonant impact (~148 -> 90 Hz, active-braked stop)
+    // - THUD (50 ms): deep downward-sweeping sub-resonant hollow knock (~148 -> 87 Hz)
     setWave(CompositePrimitive::THUD,
-            synthCrispPulse(kPrimThudDurationMs, 31.0, f0 * 0.85, f0 * 0.52, f0, 127.0, false,
-                            0.35));
-    // - QUICK_RISE / SLOW_RISE / QUICK_FALL: active-braked frequency + amplitude chirps.
-    //   QUICK_RISE keeps its deliberate 60 ms trailing shape; QUICK_FALL is compacted to 40 ms
-    //   so downward tap accents stay crisp instead of lingering as a long tail. SLOW_RISE
-    //   remains the long swell.
+            synthCrispPulse(kPrimThudDurationMs, 44.0, f0 * 0.85, f0 * 0.50, f0, 125.0, false,
+                            0.45));
+    // - QUICK_RISE (150 ms) / SLOW_RISE (500 ms) / QUICK_FALL (100 ms): Pixel CS40L26-matched
+    //   durations and smooth raised-cosine fade edges so inverseLraDrive avoids onset/braking
+    //   spikes and delivers silky, symmetrical ~2.1 G sweeps.
     setWave(CompositePrimitive::QUICK_RISE,
-            synthChirp(kPrimQuickRiseDurationMs, 56.0, f0 * 0.60, f0 * 1.05, 0.12, 1.00, 4.0, 6.0,
-                       f0, 122.0));
+            synthChirp(kPrimQuickRiseDurationMs, 144.0, f0 * 0.62, f0 * 1.04, 0.05, 1.00, 12.0,
+                       18.0, f0, 44.0));
     setWave(CompositePrimitive::SLOW_RISE,
-            synthChirp(kPrimSlowRiseDurationMs, 115.0, f0 * 0.50, f0 * 1.05, 0.08, 1.00, 6.0, 8.0,
-                       f0, 122.0));
+            synthChirp(kPrimSlowRiseDurationMs, 490.0, f0 * 0.55, f0 * 1.04, 0.03, 1.00, 25.0,
+                       30.0, f0, 42.0));
     setWave(CompositePrimitive::QUICK_FALL,
-            synthChirp(kPrimQuickFallDurationMs, 36.0, f0 * 1.05, f0 * 0.55, 1.00, 0.12, 3.0, 4.0,
-                       f0, 122.0));
-    // - SPIN: 130 ms spinning-momentum rise -> center accent -> fall sweep
+            synthChirp(kPrimQuickFallDurationMs, 53.0, f0 * 1.17, f0 * 0.83, 1.00, 0.05, 9.5,
+                       9.5, f0, 98.0));
+    // - SPIN (133 ms): two-lobe rotational momentum sweep matching Pixel MSDL SPIN
     setWave(CompositePrimitive::SPIN, synthSpin(kPrimSpinDurationMs, f0));
+
+    // Prebaked-only RTP waveforms (HEAVY_CLICK / POP): active-braked at 24 kHz so long-presses
+    // and UI pops stay crisp without RAM Wave 2 ringing or vibrator_work drain stalls.
+    // - HEAVY_CLICK (14 ms): fuller, deeper snap (~195 -> 165 Hz, +24% travel vs CLICK, ~3.6% ring)
+    mHeavyClickWave = synthCrispPulse(kRtpHeavyClickDurationMs, 10.0, f0 * 1.12, f0 * 0.95, f0,
+                                      88.0, true, 0.0);
+    // - POP (12 ms): crisp upward-pitching bubbly pop (~160 -> 223 Hz, stops in ~8.5 ms, ~2.2% ring)
+    mPopWave = synthCrispPulse(kRtpPopDurationMs, 8.5, f0 * 0.92, f0 * 1.28, f0, 92.0, false,
+                               0.15);
 }
 
 const std::vector<int8_t>* Vibrator::getPrimitiveWave(CompositePrimitive primitive) const {
@@ -572,17 +600,59 @@ bool Vibrator::ensureRtpReadyLocked() {
     mRtpMap = reinterpret_cast<RichtapMmapBuf*>(ptr);
     mRtpMapSize = mapSize;
     mRtpOneShotBuf.assign(kRichtapOneShotBufBytes, 0);
+    mRtpSilentFlushBuf.assign(kRichtapOneShotBufBytes, 0);
+    const int32_t flushLen = kRtpSilentFlushSamples;
+    std::memcpy(mRtpSilentFlushBuf.data(), &flushLen, sizeof(flushLen));
     mRtpInitAttempted = true;
     return true;
 }
 
+void Vibrator::waitProtectedRtpPulseLocked() {
+    const auto now = std::chrono::steady_clock::now();
+    if (now < mRtpProtectedEndTime) {
+        const auto maxTarget =
+                now + std::chrono::milliseconds(kRtpMinUninterruptibleMs + kRtpDrainMarginMs);
+        std::this_thread::sleep_until(std::min(mRtpProtectedEndTime, maxTarget));
+    }
+    mRtpProtectedEndTime = std::chrono::steady_clock::time_point{};
+}
+
+void Vibrator::flushRtpFifoSilentLocked() {
+    if (mRtpFd < 0 || mRtpSilentFlushBuf.size() != kRichtapOneShotBufBytes) {
+        return;
+    }
+    // After stopping RICHTAP_STREAM_MODE (e.g. cancelled CTS 50x LOW_TICK), aw8693x_stop() uses
+    // PLAY_MODE_STOP without draining the SRAM RTP FIFO to FF_EMPTY. Run a silent (gain=0x01)
+    // 2 ms zero-filled RICHTAP_RTP_MODE burst and stop cleanly so no stale stream bytes can fire
+    // at 0xE0 gain on the next transient click.
+    setGainLocked(kMinGain);
+    if (ioctl(mRtpFd, kRichtapRtpMode, mRtpSilentFlushBuf.data()) == 0) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(kRtpSilentFlushWaitMs));
+    }
+    if (ioctl(mRtpFd, kRichtapStopMode, 0) < 0) {
+        LOG(ERROR) << "Vibrator HAL: post-flush RICHTAP_STOP_MODE failed: " << strerror(errno);
+    }
+}
+
 void Vibrator::stopRtpLocked(bool force) {
+    const auto now = std::chrono::steady_clock::now();
+    if (!force && !mStopping && !mRtpStreamActive && !mExternalRtpActive &&
+        now < mRtpProtectedEndTime) {
+        // Let a short active-braked transient pulse (CLICK/TICK/LOW_TICK, <= 15 ms) finish its
+        // software counter-phase braking tail cleanly instead of cutting it mid-swing with
+        // aw8693x_stop() (which with auto_brake=0 leaves the LRA free-ringing as a heavy thud).
+        mRtpActive = false;
+        return;
+    }
+    const bool wasStream = mRtpStreamActive || mExternalRtpActive;
     const bool mayBePlaying =
-            mRtpActive || mRtpStreamActive || mExternalRtpActive ||
-            (std::chrono::steady_clock::now() < mRtpHardwareEndTime);
+            mRtpActive || wasStream || (now < mRtpHardwareEndTime);
     if (mRtpFd >= 0 && (force || mayBePlaying)) {
         if (ioctl(mRtpFd, kRichtapStopMode, 0) < 0) {
             LOG(ERROR) << "Vibrator HAL: RICHTAP_STOP_MODE failed: " << strerror(errno);
+        }
+        if (wasStream && !mStopping) {
+            flushRtpFifoSilentLocked();
         }
     }
     mRtpActive = false;
@@ -590,6 +660,7 @@ void Vibrator::stopRtpLocked(bool force) {
     mExternalRtpActive = false;
     mExternalSlotIdx = 0;
     mRtpHardwareEndTime = std::chrono::steady_clock::time_point{};
+    mRtpProtectedEndTime = std::chrono::steady_clock::time_point{};
 }
 
 bool Vibrator::waitUntilCancelledLocked(std::unique_lock<std::mutex>& lock, uint64_t gen,
@@ -604,7 +675,8 @@ bool Vibrator::waitUntilCancelledLocked(std::unique_lock<std::mutex>& lock, uint
 bool Vibrator::isTransientTapBurst(const std::vector<RtpEvent>& events) {
     float maxTransientScale = 0.0f;
     for (const auto& ev : events) {
-        if (ev.primitive == CompositePrimitive::CLICK ||
+        if (ev.customWave != nullptr ||
+            ev.primitive == CompositePrimitive::CLICK ||
             ev.primitive == CompositePrimitive::LIGHT_TICK ||
             ev.primitive == CompositePrimitive::LOW_TICK) {
             maxTransientScale = std::max(maxTransientScale, ev.scale);
@@ -616,6 +688,10 @@ bool Vibrator::isTransientTapBurst(const std::vector<RtpEvent>& events) {
 
     bool seenTransient = false;
     for (size_t i = 0; i < events.size(); ++i) {
+        if (events[i].customWave != nullptr) {
+            seenTransient = true;
+            continue;
+        }
         const auto p = events[i].primitive;
         if (p == CompositePrimitive::QUICK_RISE || p == CompositePrimitive::QUICK_FALL) {
             // A quiet quick rise/fall that terminates a tap burst is a directional accent of the
@@ -676,6 +752,12 @@ bool Vibrator::streamRtpBurstLocked(std::unique_lock<std::mutex>& lock, uint64_t
             std::max<int32_t>(kRtpHardwareDrainSlackMs, totalDurationMs / 20);
 
     if (!useOneShot) {
+        if (std::chrono::steady_clock::now() < mRtpProtectedEndTime) {
+            if (waitUntilCancelledLocked(lock, gen, mRtpProtectedEndTime)) {
+                return true;
+            }
+            mRtpProtectedEndTime = std::chrono::steady_clock::time_point{};
+        }
         // Always halt any active or still-draining RTP stream via RICHTAP_STOP_MODE before
         // touching PLAYCFG2 gain or entering RICHTAP_STREAM_MODE. Kernel RICHTAP_STREAM_MODE
         // resets the ring to MMAP_BUF_DATA_INVALID (not FINISHED), so calling it while
@@ -699,6 +781,7 @@ bool Vibrator::streamRtpBurstLocked(std::unique_lock<std::mutex>& lock, uint64_t
         mRtpStreamActive = true;
         mRtpHardwareEndTime =
                 playStart + std::chrono::milliseconds(totalDurationMs + hwDrainSlackMs);
+        mRtpProtectedEndTime = std::chrono::steady_clock::time_point{};
     }
 
     enum class SlotWaitResult {
@@ -824,7 +907,7 @@ bool Vibrator::streamRtpBurstLocked(std::unique_lock<std::mutex>& lock, uint64_t
         const size_t segSamples = static_cast<size_t>(kPrimLowTickDurationMs) * kRtpSamplesPerMs;
         const size_t totalSamples = runLen * segSamples;
         const size_t fadeSamples =
-                std::min<size_t>(6 * static_cast<size_t>(kRtpSamplesPerMs), totalSamples / 3);
+                std::min<size_t>(15 * static_cast<size_t>(kRtpSamplesPerMs), totalSamples / 3);
         const double f0 = static_cast<double>(mResonantFreqHz);
         const double freqRatio = 0.76;
         const double freq = f0 * freqRatio;
@@ -891,6 +974,16 @@ bool Vibrator::streamRtpBurstLocked(std::unique_lock<std::mutex>& lock, uint64_t
             if (status != SlotWaitResult::READY) {
                 break;
             }
+        }
+        if (ev.customWave != nullptr) {
+            if (ev.scale > 0.0f) {
+                status = pushScaledWave(*ev.customWave, ev.scale, /*isClickWave=*/false);
+                if (status != SlotWaitResult::READY) {
+                    break;
+                }
+            }
+            ++i;
+            continue;
         }
         if (ev.primitive == CompositePrimitive::LOW_TICK && ev.scale > 0.0f) {
             size_t j = i + 1;
@@ -1017,6 +1110,12 @@ bool Vibrator::streamRtpBurstLocked(std::unique_lock<std::mutex>& lock, uint64_t
         if (status != SlotWaitResult::READY || oneShotLen == 0) {
             return waitUntilBurstEnd(0);
         }
+        if (std::chrono::steady_clock::now() < mRtpProtectedEndTime) {
+            if (waitUntilCancelledLocked(lock, gen, mRtpProtectedEndTime)) {
+                return true;
+            }
+            mRtpProtectedEndTime = std::chrono::steady_clock::time_point{};
+        }
         // Stop any streaming richtap_rtp_work (not cancelled by RICHTAP_RTP_MODE) or any
         // still-draining hardware playback if gain is changing, before updating PLAYCFG2.
         const bool gainChanging = (mLastGain != targetGain);
@@ -1042,11 +1141,26 @@ bool Vibrator::streamRtpBurstLocked(std::unique_lock<std::mutex>& lock, uint64_t
             return waitUntilBurstEnd(0);
         }
         const auto nowAfterStart = std::chrono::steady_clock::now();
-        playStart = std::max(burstStart, nowAfterStart);
+        // Hardware starts draining byte 0 inside richtap_rtp_start() while set_rtp_data() is still
+        // transferring the payload over I2C; subtract a conservative overlapped I2C time so we don't
+        // double-count the I2C transfer on top of totalDurationMs.
+        const int32_t overlappedI2cMs = std::min<int32_t>(
+                totalDurationMs / 2,
+                static_cast<int32_t>(oneShotLen / kRtpOneShotI2cBytesPerMs));
+        playStart = std::max(burstStart,
+                             nowAfterStart - std::chrono::milliseconds(overlappedI2cMs));
         mRtpActive = true;
         mRtpStreamActive = false;
         mRtpHardwareEndTime =
                 playStart + std::chrono::milliseconds(totalDurationMs + hwDrainSlackMs);
+        if (transientTap && totalDurationMs <= kRtpMinUninterruptibleMs) {
+            // Anchor protection to nowAfterStart (not the overlappedI2cMs-shifted playStart) so
+            // fast I2C transfers never shave safety margin off the active-braking tail.
+            mRtpProtectedEndTime =
+                    nowAfterStart + std::chrono::milliseconds(totalDurationMs + kRtpDrainMarginMs);
+        } else {
+            mRtpProtectedEndTime = std::chrono::steady_clock::time_point{};
+        }
     } else if (status == SlotWaitResult::READY) {
         // Signal end-of-stream to richtap_rtp_work().
         status = waitSlotFree();
@@ -1209,6 +1323,7 @@ void Vibrator::playRamLocked(int waveIndex, uint8_t repeatCount, uint8_t gain) {
     const int idx = std::clamp(waveIndex, 1, std::max(1, mRamNum));
     const uint8_t rep = std::min<uint8_t>(repeatCount, 0x0E);
 
+    waitProtectedRtpPulseLocked();
     stopRtpLocked();
     setAutoBrakeLocked(false);
 
@@ -1236,6 +1351,7 @@ void Vibrator::playRamLocked(int waveIndex, uint8_t repeatCount, uint8_t gain) {
 void Vibrator::playLoopLocked(int32_t durationMs, uint8_t gain) {
     const int idx = std::min(kWaveLoopSine, std::max(1, mRamNum));
 
+    waitProtectedRtpPulseLocked();
     stopRtpLocked();
     writeNode(kNodeDuration, std::to_string(durationMs));
     writeNode(kNodeIndex, std::to_string(idx));
@@ -1459,6 +1575,7 @@ void Vibrator::handleExternalPcmLocked(const uint8_t* data, size_t len) {
     const auto now = std::chrono::steady_clock::now();
     auto startExternalStream = [&]() -> bool {
         ::android::base::ScopedLockAssertion startLock(mMutex);
+        waitProtectedRtpPulseLocked();
         stopRtpLocked(/*force=*/mExternalRtpActive);
         drainSysfsWorkLocked();
         setAutoBrakeLocked(false);
@@ -1665,8 +1782,11 @@ ndk::ScopedAStatus Vibrator::off() {
     std::shared_ptr<IVibratorCallback> callback;
     {
         std::lock_guard lock(mMutex);
+        const auto now = std::chrono::steady_clock::now();
+        const bool protectedShortPulse =
+                !mRtpStreamActive && !mExternalRtpActive && (now < mRtpProtectedEndTime);
         const bool wasRtp = mRtpActive || mRtpStreamActive || mExternalRtpActive ||
-                            (std::chrono::steady_clock::now() < mRtpHardwareEndTime);
+                            (now < mRtpHardwareEndTime);
         const bool shouldStopHw = mRamActive || mLoopActive;
         ++mGeneration;
         mHasJob = false;
@@ -1676,7 +1796,12 @@ ndk::ScopedAStatus Vibrator::off() {
         mIsOnMode = false;
         mCurrentAmplitude = 1.0f;
         callback = std::move(mActiveCallback);
-        if (wasRtp) {
+        if (protectedShortPulse) {
+            // Short active-braked pulse (<= 15 ms) will finish its own braking tail and enter
+            // standby naturally within a few ms; keep mRtpProtectedEndTime intact so any immediate
+            // follow-up effect waits for standby instead of chopping it mid-swing.
+            mRtpActive = false;
+        } else if (wasRtp) {
             stopRtpLocked(/*force=*/true);
         } else if (shouldStopHw) {
             stopHardwareLocked();
@@ -1750,9 +1875,9 @@ ndk::ScopedAStatus Vibrator::perform(Effect effect, EffectStrength strength,
         mActiveCallback = callback;
         mIsOnMode = false;
 
-        // Route crisp transient prebaked effects (including Gboard CLICK/TICK) through our 24 kHz
-        // active-braked RTP engine so they get 3x less ringing than overdriven RAM Wave 1 while
-        // staying consistent with composition primitives; keep HEAVY_CLICK/POP on RAM Wave 2.
+        // Route all prebaked effects through our 24 kHz active-braked RTP engine so they get 3x
+        // less ringing than overdriven RAM waves, stay consistent with composition primitives, and
+        // avoid async vibrator_work drain stalls; fall back to RAM only if RTP is unavailable.
         const bool useRtp = ensureRtpReadyLocked();
         bool rtpHandled = false;
         std::vector<JobStep> steps;
@@ -1760,12 +1885,13 @@ ndk::ScopedAStatus Vibrator::perform(Effect effect, EffectStrength strength,
         if (useRtp) {
             const float rtpScale = strengthToRtpScale(strength);
             auto pushSingleBurst = [&](int32_t delayMs, int32_t durationMs,
-                                       CompositePrimitive prim, float scale) {
+                                       CompositePrimitive prim, float scale,
+                                       const std::vector<int8_t>* customWave = nullptr) {
                 JobStep burst;
                 burst.delayMs = delayMs;
                 burst.durationMs = durationMs;
                 burst.type = StepType::RTP_BURST;
-                burst.rtpEvents.push_back({0, prim, scale});
+                burst.rtpEvents.push_back({0, prim, scale, customWave});
                 steps.push_back(std::move(burst));
             };
             switch (effect) {
@@ -1796,6 +1922,18 @@ ndk::ScopedAStatus Vibrator::perform(Effect effect, EffectStrength strength,
                 case Effect::THUD:
                     resultDurationMs = kPrimThudDurationMs;
                     pushSingleBurst(0, kPrimThudDurationMs, CompositePrimitive::THUD, rtpScale);
+                    rtpHandled = true;
+                    break;
+                case Effect::HEAVY_CLICK:
+                    resultDurationMs = kRtpHeavyClickDurationMs;
+                    pushSingleBurst(0, kRtpHeavyClickDurationMs, CompositePrimitive::NOOP,
+                                    rtpScale, &mHeavyClickWave);
+                    rtpHandled = true;
+                    break;
+                case Effect::POP:
+                    resultDurationMs = kRtpPopDurationMs;
+                    pushSingleBurst(0, kRtpPopDurationMs, CompositePrimitive::NOOP,
+                                    rtpScale, &mPopWave);
                     rtpHandled = true;
                     break;
                 default:
@@ -1908,6 +2046,9 @@ ndk::ScopedAStatus Vibrator::setExternalControl(bool enabled) {
         mIsOnMode = false;
         prevCallback = std::move(mActiveCallback);
 
+        if (enabled) {
+            waitProtectedRtpPulseLocked();
+        }
         stopRtpLocked(/*force=*/mExternalRtpActive);
         if (mRamActive || mLoopActive) {
             stopHardwareLocked();
@@ -1994,13 +2135,13 @@ std::vector<Vibrator::JobStep> Vibrator::buildRtpComposeSteps(
         pendingSilentMs = 0;
 
         if (inBurst && gapMs <= kRtpMaxInlineGapMs) {
-            curBurst.rtpEvents.push_back({gapMs, e.primitive, e.scale});
+            curBurst.rtpEvents.push_back({gapMs, e.primitive, e.scale, nullptr});
             curBurst.durationMs += gapMs + durMs;
         } else {
             flushBurst();
             curBurst.delayMs = gapMs;
             curBurst.durationMs = durMs;
-            curBurst.rtpEvents.push_back({0, e.primitive, e.scale});
+            curBurst.rtpEvents.push_back({0, e.primitive, e.scale, nullptr});
             inBurst = true;
         }
     }

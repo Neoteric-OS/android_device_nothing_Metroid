@@ -108,6 +108,7 @@ class Vibrator : public BnVibrator {
         int32_t delayMs = 0;  // internal silence before this primitive inside the burst
         CompositePrimitive primitive = CompositePrimitive::NOOP;
         float scale = 0.0f;
+        const std::vector<int8_t>* customWave = nullptr;  // prebaked RTP wave (HEAVY_CLICK / POP)
     };
 
     struct JobStep {
@@ -148,6 +149,7 @@ class Vibrator : public BnVibrator {
     std::chrono::steady_clock::time_point mLastSysfsWorkTime GUARDED_BY(mMutex){};
     std::chrono::steady_clock::time_point mLastExternalSlotConsumedTime GUARDED_BY(mMutex){};
     std::chrono::steady_clock::time_point mRtpHardwareEndTime GUARDED_BY(mMutex){};
+    std::chrono::steady_clock::time_point mRtpProtectedEndTime GUARDED_BY(mMutex){};
     int mExternalListenFd = -1;
     int mExternalWakeFd = -1;
     Job mPendingJob GUARDED_BY(mMutex);
@@ -170,8 +172,11 @@ class Vibrator : public BnVibrator {
     RichtapMmapBuf* mRtpMap GUARDED_BY(mMutex) = nullptr;
     size_t mRtpMapSize GUARDED_BY(mMutex) = 0;
     std::vector<uint8_t> mRtpOneShotBuf GUARDED_BY(mMutex);
+    std::vector<uint8_t> mRtpSilentFlushBuf GUARDED_BY(mMutex);
     bool mRtpInitAttempted GUARDED_BY(mMutex) = false;
     std::array<std::vector<int8_t>, kPrimitiveCount> mPrimitiveWaves;
+    std::vector<int8_t> mHeavyClickWave;
+    std::vector<int8_t> mPopWave;
 
     bool nodeExists(const std::string& node) const;
     bool writeNode(const std::string& node, const std::string& value);
@@ -180,6 +185,8 @@ class Vibrator : public BnVibrator {
     void initPrimitiveWaves();
     const std::vector<int8_t>* getPrimitiveWave(CompositePrimitive primitive) const;
     bool ensureRtpReadyLocked() REQUIRES(mMutex);
+    void waitProtectedRtpPulseLocked() REQUIRES(mMutex);
+    void flushRtpFifoSilentLocked() REQUIRES(mMutex);
     void stopRtpLocked(bool force = false) REQUIRES(mMutex);
     bool waitUntilCancelledLocked(std::unique_lock<std::mutex>& lock, uint64_t gen,
                                   std::chrono::steady_clock::time_point deadline) REQUIRES(mMutex);
