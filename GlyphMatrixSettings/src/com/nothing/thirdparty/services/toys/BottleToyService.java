@@ -25,6 +25,7 @@ public class BottleToyService extends BaseToyService {
     private List<int[]> mBottleBackground;
     private Vibrator mVibrator;
     private int mAnimationIndex = 0;
+    private boolean mSpinning = false;
 
     @Override
     protected void onToyCreate() {
@@ -35,14 +36,42 @@ public class BottleToyService extends BaseToyService {
 
     @Override
     protected void onChange() {
+        // Initial bind and toy cycling use EVENT_CHANGE. Show the stationary
+        // bottle without auto-spinning; long press triggers a spin.
+        if (!mSpinning) {
+            drawBottle();
+        }
+    }
+
+    @Override
+    protected void onLongPress() {
         spinBottle();
     }
 
     @Override
     protected void onAod() {
         mAod = true;
+        mSpinning = false;
         mHandler.removeCallbacksAndMessages(null);
         draw(GlyphMatrixUtils.EMPTY_FRAME);
+    }
+
+    @Override
+    protected void onToyUnbind() {
+        mSpinning = false;
+    }
+
+    @Override
+    protected void onToyDestroy() {
+        mSpinning = false;
+    }
+
+    private void drawBottle() {
+        if (mBottle == null || mBottle.size() != 16) {
+            draw(GlyphMatrixUtils.EMPTY_FRAME);
+            return;
+        }
+        draw(mBottle.get(Math.floorMod(mAnimationIndex, 16)));
     }
 
     private void spinBottle() {
@@ -87,11 +116,15 @@ public class BottleToyService extends BaseToyService {
         mAnimationIndex = finalIndex;
 
         final int[] frame = {0};
+        mSpinning = true;
         mHandler.removeCallbacksAndMessages(null);
 
         mHandler.post(new Runnable() {
             @Override public void run() {
-                if (frame[0] >= sequence.length) return;
+                if (frame[0] >= sequence.length) {
+                    mSpinning = false;
+                    return;
+                }
                 int current = frame[0]++;
                 boolean rendered = draw(sequence[current]);
                 if (rendered && flashHaptics[current]) {
@@ -99,6 +132,8 @@ public class BottleToyService extends BaseToyService {
                 }
                 if (frame[0] < sequence.length) {
                     mHandler.postDelayed(this, delays[current]);
+                } else {
+                    mSpinning = false;
                 }
             }
         });
