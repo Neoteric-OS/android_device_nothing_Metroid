@@ -103,9 +103,9 @@ public abstract class BaseToyService extends Service {
     protected void onAod() {}
 
     /** Draw a frame to the glyph matrix. */
-    protected void draw(int[] frame) {
-        if (frame == null || frame.length != Constants.CELLS) return;
-        GlyphService.renderToyFrame(mOwner, frame);
+    protected boolean draw(int[] frame) {
+        if (frame == null || frame.length != Constants.CELLS) return false;
+        return GlyphService.renderToyFrame(mOwner, frame);
     }
 
     /** Load frames from a CSV raw resource by name. */

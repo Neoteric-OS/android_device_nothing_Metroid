@@ -423,19 +423,19 @@ public final class GlyphDisplayArbitrator {
         executeNextDisplayAction(action);
     }
 
-    public void renderToyFrame(ComponentName owner, int[] frame) {
+    public boolean renderToyFrame(ComponentName owner, int[] frame) {
         if (owner == null || frame == null || frame.length != Constants.CELLS
                 || !mHost.isMatrixEnabled() || !mHost.isBoundComponent(owner)
                 || !mHost.isToyOutputActive() || mBrightnessFeedbackActive) {
-            return;
+            return false;
         }
         synchronized (mLock) {
             if (mHost.isAodToyRunning() && isAlwaysOnToyBlockedLocked()) {
-                return;
+                return false;
             }
             if (mActiveAnimation != null
                     && mActiveAnimation != AnimationType.MUSIC_VISUALIZER) {
-                return;
+                return false;
             }
             if (mActiveAnimation == AnimationType.MUSIC_VISUALIZER) {
                 mActiveAnimation = null;
@@ -456,11 +456,12 @@ public final class GlyphDisplayArbitrator {
                 }
                 toySession.frame = frame.clone();
                 toySession.brightness = effectiveBrightnessLocked();
-                return;
+                return false;
             }
             mExternalFrameOverrideKey = null;
             mFrameSessions.entrySet().removeIf(entry -> entry.getKey().startsWith("sdk:"));
             applyFrameForSessionLocked("toy:active", frame);
+            return true;
         }
     }
 

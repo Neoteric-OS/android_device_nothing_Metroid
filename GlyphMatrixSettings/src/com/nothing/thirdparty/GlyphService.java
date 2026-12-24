@@ -164,10 +164,10 @@ public class GlyphService extends Service {
     }
 
     /** Draw a built-in Glyph Matrix toy frame while that toy owns the matrix. */
-    public static void renderToyFrame(ComponentName owner, int[] frame) {
+    public static boolean renderToyFrame(ComponentName owner, int[] frame) {
         GlyphService service = sInstance;
-        if (service == null || service.mArbitrator == null) return;
-        service.mArbitrator.renderToyFrame(owner, frame);
+        if (service == null || service.mArbitrator == null) return false;
+        return service.mArbitrator.renderToyFrame(owner, frame);
     }
 
     public static boolean isTorchActive() {
