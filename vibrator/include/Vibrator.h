@@ -99,26 +99,20 @@ class Vibrator : public BnVibrator {
   private:
     enum class StepType {
         WAIT,
-        RAM,
-        LOOP_RAMP,
         RTP_BURST,
     };
 
     struct RtpEvent {
-        int32_t delayMs = 0;  // internal silence before this primitive inside the burst
+        int32_t delayMs = 0;
         CompositePrimitive primitive = CompositePrimitive::NOOP;
         float scale = 0.0f;
-        const std::vector<int8_t>* customWave = nullptr;  // prebaked RTP wave (HEAVY_CLICK / POP)
+        const std::vector<int8_t>* customWave = nullptr;  // HEAVY_CLICK / POP
     };
 
     struct JobStep {
         int32_t delayMs = 0;
         int32_t durationMs = 0;
         StepType type = StepType::WAIT;
-        int waveIndex = 1;
-        uint8_t repeatCount = 0;
-        uint8_t gain = 0x80;
-        std::vector<uint8_t> rampGains;
         std::vector<RtpEvent> rtpEvents;
     };
 
@@ -172,7 +166,6 @@ class Vibrator : public BnVibrator {
     RichtapMmapBuf* mRtpMap GUARDED_BY(mMutex) = nullptr;
     size_t mRtpMapSize GUARDED_BY(mMutex) = 0;
     std::vector<uint8_t> mRtpOneShotBuf GUARDED_BY(mMutex);
-    std::vector<uint8_t> mRtpSilentFlushBuf GUARDED_BY(mMutex);
     bool mRtpInitAttempted GUARDED_BY(mMutex) = false;
     std::array<std::vector<int8_t>, kPrimitiveCount> mPrimitiveWaves;
     std::vector<int8_t> mHeavyClickWave;
@@ -186,7 +179,6 @@ class Vibrator : public BnVibrator {
     const std::vector<int8_t>* getPrimitiveWave(CompositePrimitive primitive) const;
     bool ensureRtpReadyLocked() REQUIRES(mMutex);
     void waitProtectedRtpPulseLocked() REQUIRES(mMutex);
-    void flushRtpFifoSilentLocked() REQUIRES(mMutex);
     void stopRtpLocked(bool force = false) REQUIRES(mMutex);
     bool waitUntilCancelledLocked(std::unique_lock<std::mutex>& lock, uint64_t gen,
                                   std::chrono::steady_clock::time_point deadline) REQUIRES(mMutex);
@@ -199,7 +191,7 @@ class Vibrator : public BnVibrator {
     void setAutoBrakeLocked(bool enable) REQUIRES(mMutex);
     void stopHardwareLocked() REQUIRES(mMutex);
     void drainSysfsWorkLocked() REQUIRES(mMutex);
-    void playRamLocked(int waveIndex, uint8_t repeatCount, uint8_t gain) REQUIRES(mMutex);
+    void playRamClickLocked(uint8_t gain) REQUIRES(mMutex);
     void playLoopLocked(int32_t durationMs, uint8_t gain) REQUIRES(mMutex);
 
     void workerLoop();
@@ -208,13 +200,9 @@ class Vibrator : public BnVibrator {
     void stopExternalRtpLocked() REQUIRES(mMutex);
     static bool isTransientTapBurst(const std::vector<RtpEvent>& events);
     static std::vector<JobStep> buildRtpComposeSteps(const std::vector<CompositeEffect>& composite);
-    static std::vector<JobStep> buildFallbackComposeSteps(
-            const std::vector<CompositeEffect>& composite);
     static void notifyCallback(const std::shared_ptr<IVibratorCallback>& callback);
     static uint8_t scaleToClickGain(float scale);
     static uint8_t scaleToLoopGain(float scale);
-    static uint8_t strengthToClickGain(EffectStrength strength);
-    static uint8_t strengthToThudGain(EffectStrength strength);
     static float strengthToRtpScale(EffectStrength strength);
     float readResonantFrequency() const;
 };
