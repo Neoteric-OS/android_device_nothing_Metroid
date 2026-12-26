@@ -18,6 +18,8 @@
 
 #include "StreamManager.h"
 
+#include <array>
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
@@ -51,13 +53,26 @@ class LightsExtension : public BnLightsExtension {
     ::ndk::ScopedAStatus getTempCsvBuildID(const std::string& str, int32_t* _aidl_return) override;
     ::ndk::ScopedAStatus getLights(std::vector<HwExtLight>* _aidl_return) override;
 
+    // Handles NTCamera LIGHT_ID_CAMERA_FILLIN (106) timer countdown, shutter, and fill-in commands.
+    void setCameraFillInCommand(uint32_t color);
+
   private:
+    enum class CameraMode {
+        NONE,
+        COUNTDOWN,
+        SHUTTER_FLASH,
+        FILL_IN,
+    };
+
     void notifyListeners(int32_t state, int32_t param);
     void notifyTouchCallbacks(int32_t keyCode, bool pressed);
     bool ensureMatrixPowerOn();
     void cancelDelayedPowerOff();
     void scheduleDelayedPowerOff();
     void powerOffThreadLoop();
+    void cameraCountdownThreadLoop();
+    bool renderCameraMatrixGrid(const std::array<int32_t, 625>& grid625);
+    void releaseCameraMatrixOwnership();
     int openAw9380TouchDevice();
     void touchInputThreadLoop();
     void setStreamMode(bool stream, int32_t lightId);
@@ -69,6 +84,7 @@ class LightsExtension : public BnLightsExtension {
     std::vector<std::shared_ptr<IGlyphTouchCallback>> mTouchCallbacks;
     StreamManager mStreamManager;
     bool mToyMirrorActive = false;
+    bool mCameraCountdownActive = false;
     std::vector<float> mMirrorPrevFrame;
 
     std::mutex mPowerThreadMutex;
@@ -77,6 +93,15 @@ class LightsExtension : public BnLightsExtension {
     bool mPowerOffPending = false;
     bool mStopPowerThread = false;
     uint64_t mPowerOffGeneration = 0;
+
+    std::mutex mCountdownMutex;
+    std::condition_variable mCountdownCv;
+    std::thread mCountdownThread;
+    bool mStopCountdownThread = false;
+    CameraMode mCameraMode = CameraMode::NONE;
+    int32_t mCountdownTotalSeconds = 0;
+    uint64_t mCameraSessionGen = 0;
+    std::chrono::steady_clock::time_point mCameraStartTime{};
 
     std::mutex mTouchThreadMutex;
     std::condition_variable mTouchThreadCv;

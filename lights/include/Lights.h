@@ -10,9 +10,20 @@
 #include <aidl/android/hardware/light/HwLight.h>
 #include <aidl/android/hardware/light/HwLightState.h>
 #include <condition_variable>
+#include <memory>
 #include <mutex>
 #include <thread>
 #include <vector>
+
+namespace aidl {
+namespace vendor {
+namespace hardware {
+namespace light {
+class LightsExtension;
+}
+}
+}
+}
 
 namespace aidl {
 namespace android {
@@ -23,6 +34,7 @@ class Lights : public BnLights {
   public:
     Lights();
     ~Lights() override;
+    void setLightsExtension(std::shared_ptr<::aidl::vendor::hardware::light::LightsExtension> ext);
     ::ndk::ScopedAStatus setLightState(int32_t id, const HwLightState& state) override;
     ::ndk::ScopedAStatus getLights(std::vector<HwLight>* _aidl_return) override;
 
@@ -32,6 +44,7 @@ class Lights : public BnLights {
 
     std::mutex mLock;
     std::vector<HwLight> mLights;
+    std::shared_ptr<::aidl::vendor::hardware::light::LightsExtension> mLightsExtension;
     std::mutex mVideoMutex;
     std::condition_variable mVideoCv;
     std::thread mVideoThread;
@@ -46,6 +59,7 @@ class Lights : public BnLights {
     static constexpr int32_t LIGHT_ID_BLUETOOTH = 6;
     static constexpr int32_t LIGHT_ID_WIFI = 7;
     static constexpr int32_t LIGHT_ID_VIDEO = 105;
+    static constexpr int32_t LIGHT_ID_CAMERA_FILLIN = 106;
     static constexpr int32_t LIGHT_ID_TOY_MIRROR = 120;
     static constexpr int32_t LIGHT_ID_MICRO_LED = 121;
     static constexpr int32_t LIGHT_ID_GLYPH_EXTRA = 115;

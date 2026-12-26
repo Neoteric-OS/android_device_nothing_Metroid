@@ -162,6 +162,147 @@ void removeBinderFromVector(std::vector<std::shared_ptr<InterfaceT>>& items,
         items.end());
 }
 
+constexpr int kDigitHeight = 11;
+constexpr int kDigitWidthDefault = 7;
+constexpr int kDigitWidthOne = 5;
+
+constexpr uint8_t kCountdownDigits[10][kDigitHeight] = {
+    // 0 (7x11)
+    {0b0111110, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1100011,
+     0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b0111110},
+    // 1 (5x11, stored in low 5 bits)
+    {0b00110, 0b01110, 0b11110, 0b00110, 0b00110, 0b00110,
+     0b00110, 0b00110, 0b00110, 0b00110, 0b11111},
+    // 2 (7x11)
+    {0b0111110, 0b1100011, 0b0000011, 0b0000011, 0b0000110, 0b0011100,
+     0b0110000, 0b1100000, 0b1100000, 0b1100000, 0b1111111},
+    // 3 (7x11)
+    {0b0111110, 0b1100011, 0b0000011, 0b0000011, 0b0011110, 0b0011110,
+     0b0000011, 0b0000011, 0b0000011, 0b1100011, 0b0111110},
+    // 4 (7x11)
+    {0b0000110, 0b0001110, 0b0011110, 0b0110110, 0b1100110, 0b1100110,
+     0b1111111, 0b1111111, 0b0000110, 0b0000110, 0b0000110},
+    // 5 (7x11)
+    {0b1111111, 0b1100000, 0b1100000, 0b1100000, 0b1111110, 0b0000011,
+     0b0000011, 0b0000011, 0b0000011, 0b1100011, 0b0111110},
+    // 6 (7x11)
+    {0b0111110, 0b1100011, 0b1100000, 0b1100000, 0b1111110, 0b1100011,
+     0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b0111110},
+    // 7 (7x11)
+    {0b1111111, 0b1111111, 0b0000011, 0b0000110, 0b0000110, 0b0001100,
+     0b0001100, 0b0011000, 0b0011000, 0b0011000, 0b0011000},
+    // 8 (7x11)
+    {0b0111110, 0b1100011, 0b1100011, 0b1100011, 0b0111110, 0b0111110,
+     0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b0111110},
+    // 9 (7x11)
+    {0b0111110, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b0111111,
+     0b0000011, 0b0000011, 0b0000011, 0b1100011, 0b0111110},
+};
+
+bool isInMatrixCircle(int x, int y) {
+    if (x < 0 || x >= MatrixConstants::MATRIX_GRID_SIZE ||
+        y < 0 || y >= MatrixConstants::MATRIX_GRID_SIZE) {
+        return false;
+    }
+    int inset = MatrixConstants::ROW_OFFSETS[y];
+    return x >= inset && x < (MatrixConstants::MATRIX_GRID_SIZE - inset);
+}
+
+bool isPerimeterLed(int x, int y) {
+    if (!isInMatrixCircle(x, y)) {
+        return false;
+    }
+    return !isInMatrixCircle(x - 1, y) || !isInMatrixCircle(x + 1, y) ||
+           !isInMatrixCircle(x, y - 1) || !isInMatrixCircle(x, y + 1);
+}
+
+void drawCountdownDigit(std::array<int32_t, 625>& grid, int digit, int startX, int startY,
+                        int32_t brightness) {
+    if (digit < 0 || digit > 9) {
+        return;
+    }
+    const int width = (digit == 1) ? kDigitWidthOne : kDigitWidthDefault;
+    const auto& rows = kCountdownDigits[digit];
+    for (int r = 0; r < kDigitHeight; ++r) {
+        uint8_t rowBits = rows[r];
+        int y = startY + r;
+        if (y < 0 || y >= MatrixConstants::MATRIX_GRID_SIZE) {
+            continue;
+        }
+        for (int c = 0; c < width; ++c) {
+            if (((rowBits >> (width - 1 - c)) & 1u) != 0u) {
+                int x = startX + c;
+                if (isInMatrixCircle(x, y)) {
+                    grid[y * MatrixConstants::MATRIX_GRID_SIZE + x] = brightness;
+                }
+            }
+        }
+    }
+}
+
+std::array<int32_t, 625> buildCountdownGrid(int secondsRemaining, float progress) {
+    std::array<int32_t, 625> grid{};
+    constexpr int32_t kDigitBrightness = MatrixConstants::MAX_BRIGHTNESS_2047;
+    constexpr int32_t kRingBrightness = 1400;
+    constexpr float kTwoPi = 6.28318530718f;
+    constexpr float kSoftEdge = 0.03f;
+
+    float clampedProgress = std::clamp(progress, 0.0f, 1.0f);
+
+    // Draw clockwise-draining perimeter ring around the circular 25x25 boundary.
+    for (int y = 0; y < MatrixConstants::MATRIX_GRID_SIZE; ++y) {
+        for (int x = 0; x < MatrixConstants::MATRIX_GRID_SIZE; ++x) {
+            if (!isPerimeterLed(x, y)) {
+                continue;
+            }
+            float dx = static_cast<float>(x) - 12.0f;
+            float dy = static_cast<float>(y) - 12.0f;
+            float angle = std::atan2(dx, -dy);
+            if (angle < 0.0f) {
+                angle += kTwoPi;
+            }
+            float normAngle = angle / kTwoPi;
+            if (normAngle >= clampedProgress) {
+                float edgeFactor = std::clamp((normAngle - clampedProgress) / kSoftEdge, 0.25f, 1.0f);
+                grid[y * MatrixConstants::MATRIX_GRID_SIZE + x] =
+                        static_cast<int32_t>(std::lround(kRingBrightness * edgeFactor));
+            }
+        }
+    }
+
+    // Draw bold centered countdown numeral (1..10).
+    int clampedSec = std::clamp(secondsRemaining, 1, 99);
+    const int startY = (MatrixConstants::MATRIX_GRID_SIZE - kDigitHeight) / 2;
+    if (clampedSec >= 10) {
+        int tens = clampedSec / 10;
+        int ones = clampedSec % 10;
+        int tensW = (tens == 1) ? kDigitWidthOne : kDigitWidthDefault;
+        int onesW = (ones == 1) ? kDigitWidthOne : kDigitWidthDefault;
+        constexpr int kGap = 1;
+        int totalW = tensW + kGap + onesW;
+        int startX = (MatrixConstants::MATRIX_GRID_SIZE - totalW) / 2;
+        drawCountdownDigit(grid, tens, startX, startY, kDigitBrightness);
+        drawCountdownDigit(grid, ones, startX + tensW + kGap, startY, kDigitBrightness);
+    } else {
+        int digitW = (clampedSec == 1) ? kDigitWidthOne : kDigitWidthDefault;
+        int startX = (MatrixConstants::MATRIX_GRID_SIZE - digitW) / 2;
+        drawCountdownDigit(grid, clampedSec, startX, startY, kDigitBrightness);
+    }
+
+    return grid;
+}
+
+std::array<int32_t, 625> buildSolidMatrixGrid(int32_t brightness) {
+    std::array<int32_t, 625> grid{};
+    for (int y = 0; y < MatrixConstants::MATRIX_GRID_SIZE; ++y) {
+        int inset = MatrixConstants::ROW_OFFSETS[y];
+        for (int x = inset; x < MatrixConstants::MATRIX_GRID_SIZE - inset; ++x) {
+            grid[y * MatrixConstants::MATRIX_GRID_SIZE + x] = brightness;
+        }
+    }
+    return grid;
+}
+
 }  // namespace
 
 LightsExtension::LightsExtension() : mStreamManager() {
@@ -171,12 +312,24 @@ LightsExtension::LightsExtension() : mStreamManager() {
     mLights.push_back({.id = MatrixConstants::LIGHT_ID_TOY_MIRROR, .type = 8, .ordinal = 3});
 
     mPowerOffThread = std::thread(&LightsExtension::powerOffThreadLoop, this);
+    mCountdownThread = std::thread(&LightsExtension::cameraCountdownThreadLoop, this);
 
     // Start touch input thread for Glyph back touch button (AW9380X scancode 251)
     mTouchInputThread = std::thread(&LightsExtension::touchInputThreadLoop, this);
 }
 
 LightsExtension::~LightsExtension() {
+    {
+        std::lock_guard<std::mutex> lk(mCountdownMutex);
+        mStopCountdownThread = true;
+        mCameraMode = CameraMode::NONE;
+        ++mCameraSessionGen;
+    }
+    mCountdownCv.notify_all();
+    if (mCountdownThread.joinable()) {
+        mCountdownThread.join();
+    }
+
     {
         std::lock_guard<std::mutex> lk(mPowerThreadMutex);
         mStopPowerThread = true;
@@ -267,6 +420,223 @@ void LightsExtension::setStreamMode(bool stream, int32_t lightId) {
     mStreamManager.setStreamMode(stream, lightId);
 }
 
+void LightsExtension::setCameraFillInCommand(uint32_t color) {
+    uint32_t cmd = color & 0xffu;
+    LOG(INFO) << "setCameraFillInCommand: color=0x" << std::hex << color
+              << " cmd=0x" << cmd << std::dec;
+    {
+        std::lock_guard<std::mutex> lk(mCountdownMutex);
+        switch (cmd) {
+            case MatrixConstants::CAM_CMD_HAL_3S_ON:
+                mCameraMode = CameraMode::COUNTDOWN;
+                mCountdownTotalSeconds = 3;
+                mCameraStartTime = std::chrono::steady_clock::now();
+                ++mCameraSessionGen;
+                break;
+
+            case MatrixConstants::CAM_CMD_HAL_10S_ON:
+                mCameraMode = CameraMode::COUNTDOWN;
+                mCountdownTotalSeconds = 10;
+                mCameraStartTime = std::chrono::steady_clock::now();
+                ++mCameraSessionGen;
+                break;
+
+            case MatrixConstants::CAM_CMD_SHUTTER_CSV:
+                mCameraMode = CameraMode::SHUTTER_FLASH;
+                mCountdownTotalSeconds = 0;
+                mCameraStartTime = std::chrono::steady_clock::now();
+                ++mCameraSessionGen;
+                break;
+
+            case MatrixConstants::CAM_CMD_FILLIN_ON:
+            case MatrixConstants::CAM_CMD_COUNTDOWN_ON:
+                mCameraMode = CameraMode::FILL_IN;
+                mCountdownTotalSeconds = 0;
+                mCameraStartTime = std::chrono::steady_clock::now();
+                ++mCameraSessionGen;
+                break;
+
+            case 0x00:
+            case MatrixConstants::CAM_CMD_COUNTDOWN_OFF:
+            case MatrixConstants::CAM_CMD_FILLIN_OFF:
+            case MatrixConstants::CAM_CMD_HAL_3S_OFF:
+            case MatrixConstants::CAM_CMD_HAL_10S_OFF:
+            default:
+                if (mCameraMode != CameraMode::NONE) {
+                    mCameraMode = CameraMode::NONE;
+                    mCountdownTotalSeconds = 0;
+                    ++mCameraSessionGen;
+                }
+                break;
+        }
+    }
+    mCountdownCv.notify_all();
+}
+
+bool LightsExtension::renderCameraMatrixGrid(const std::array<int32_t, 625>& grid625) {
+    std::lock_guard<std::mutex> lock(mLock);
+    std::lock_guard<std::mutex> matrixLock((gMatrixControlMutex));
+
+    cancelDelayedPowerOff();
+    if (!ensureMatrixPowerOn()) {
+        return false;
+    }
+    mStreamManager.setStreamMode(true, MatrixConstants::LIGHT_ID_MATRIX);
+
+    std::vector<int32_t> physicalFrame = FrameConverter::gridToPhysical(grid625);
+    if (!writeMatrixFrame(physicalFrame, MatrixConstants::MAX_BRIGHTNESS_4095)) {
+        return false;
+    }
+    bool newlyActive = !mCameraCountdownActive;
+    mCameraCountdownActive = true;
+    gMatrixFrameActive.store(true);
+    if (newlyActive) {
+        notifyListeners(1, MatrixConstants::MAX_BRIGHTNESS_4095);
+    }
+    return true;
+}
+
+void LightsExtension::releaseCameraMatrixOwnership() {
+    std::lock_guard<std::mutex> lock(mLock);
+    std::lock_guard<std::mutex> matrixLock((gMatrixControlMutex));
+
+    if (!mCameraCountdownActive) {
+        return;
+    }
+    mCameraCountdownActive = false;
+    if (mToyMirrorActive) {
+        // Glyph Mirror is still active; clear the countdown frame and let the
+        // next incoming mirror frame take back over immediately.
+        SysfsOps::clearFrameBrightness();
+        return;
+    }
+    gMatrixFrameActive.store(false);
+    if (mStreamManager.isStreaming()) {
+        mStreamManager.setStreamMode(false, MatrixConstants::LIGHT_ID_MATRIX);
+    }
+    SysfsOps::clearFrameBrightness();
+    scheduleDelayedPowerOff();
+    notifyListeners(0, 0);
+}
+
+void LightsExtension::cameraCountdownThreadLoop() {
+    constexpr auto kFrameInterval = std::chrono::milliseconds(33);
+    constexpr int64_t kShutterFlashDurationMs = 180;
+
+    bool owningMatrix = false;
+    uint64_t activeGen = 0;
+
+    while (true) {
+        CameraMode mode = CameraMode::NONE;
+        int32_t totalSeconds = 0;
+        std::chrono::steady_clock::time_point startTime{};
+        uint64_t gen = 0;
+
+        {
+            std::unique_lock<std::mutex> lk(mCountdownMutex);
+            mCountdownCv.wait(lk, [this, owningMatrix] {
+                return mStopCountdownThread || mCameraMode != CameraMode::NONE || owningMatrix;
+            });
+            if (mStopCountdownThread) {
+                break;
+            }
+            mode = mCameraMode;
+            totalSeconds = mCountdownTotalSeconds;
+            startTime = mCameraStartTime;
+            gen = mCameraSessionGen;
+        }
+
+        if (mode == CameraMode::NONE) {
+            if (owningMatrix) {
+                releaseCameraMatrixOwnership();
+                owningMatrix = false;
+            }
+            continue;
+        }
+
+        if (mode == CameraMode::FILL_IN) {
+            if (!owningMatrix || activeGen != gen) {
+                if (renderCameraMatrixGrid(
+                        buildSolidMatrixGrid(MatrixConstants::MAX_BRIGHTNESS_2047))) {
+                    owningMatrix = true;
+                }
+                activeGen = gen;
+            }
+            std::unique_lock<std::mutex> lk(mCountdownMutex);
+            mCountdownCv.wait(lk, [this, gen] {
+                return mStopCountdownThread || mCameraSessionGen != gen;
+            });
+            continue;
+        }
+
+        if (mode == CameraMode::SHUTTER_FLASH) {
+            auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - startTime).count();
+            if (elapsedMs >= kShutterFlashDurationMs) {
+                {
+                    std::lock_guard<std::mutex> lk(mCountdownMutex);
+                    if (mCameraSessionGen == gen) {
+                        mCameraMode = CameraMode::NONE;
+                    }
+                }
+                if (owningMatrix) {
+                    releaseCameraMatrixOwnership();
+                    owningMatrix = false;
+                }
+                continue;
+            }
+            float t = static_cast<float>(elapsedMs) / static_cast<float>(kShutterFlashDurationMs);
+            int32_t br = static_cast<int32_t>(
+                    std::lround((1.0f - t) * MatrixConstants::MAX_BRIGHTNESS_2047));
+            if (renderCameraMatrixGrid(buildSolidMatrixGrid(std::max(0, br)))) {
+                owningMatrix = true;
+            }
+            activeGen = gen;
+
+            std::unique_lock<std::mutex> lk(mCountdownMutex);
+            mCountdownCv.wait_for(lk, kFrameInterval, [this, gen] {
+                return mStopCountdownThread || mCameraSessionGen != gen;
+            });
+            continue;
+        }
+
+        // CameraMode::COUNTDOWN
+        int64_t totalMs = static_cast<int64_t>(totalSeconds) * 1000;
+        auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - startTime).count();
+        if (totalMs <= 0 || elapsedMs >= totalMs) {
+            {
+                std::lock_guard<std::mutex> lk(mCountdownMutex);
+                if (mCameraSessionGen == gen) {
+                    mCameraMode = CameraMode::NONE;
+                }
+            }
+            if (owningMatrix) {
+                releaseCameraMatrixOwnership();
+                owningMatrix = false;
+            }
+            continue;
+        }
+
+        int64_t remainingMs = totalMs - elapsedMs;
+        int secondsRemaining = static_cast<int>((remainingMs + 999) / 1000);
+        float progress = static_cast<float>(elapsedMs) / static_cast<float>(totalMs);
+        if (renderCameraMatrixGrid(buildCountdownGrid(secondsRemaining, progress))) {
+            owningMatrix = true;
+        }
+        activeGen = gen;
+
+        std::unique_lock<std::mutex> lk(mCountdownMutex);
+        mCountdownCv.wait_for(lk, kFrameInterval, [this, gen] {
+            return mStopCountdownThread || mCameraSessionGen != gen;
+        });
+    }
+
+    if (owningMatrix) {
+        releaseCameraMatrixOwnership();
+    }
+}
+
 bool LightsExtension::writeMatrixFrame(const std::vector<int32_t>& frame489, int32_t brightness) {
     if (brightness <= 0) {
         // Do NOT toggle stream mode off here, as toggling stream mode on/off
@@ -290,6 +660,15 @@ bool LightsExtension::writeMatrixFrame(const std::vector<int32_t>& frame489, int
     }
 
     const bool isToyMirror = (id == MatrixConstants::LIGHT_ID_TOY_MIRROR);
+    if (mCameraCountdownActive) {
+        if (isToyMirror && !enable) {
+            mToyMirrorActive = false;
+            mMirrorPrevFrame.clear();
+        }
+        // Hold exclusive matrix ownership while NTCamera's rear timer countdown,
+        // shutter flash, or fill-in light is active.
+        return ::ndk::ScopedAStatus::ok();
+    }
     if (!isToyMirror && mToyMirrorActive) {
         // Hold exclusive matrix ownership while NTCamera's Glyph Mirror is active
         // so GlyphMatrixSettings notifications, toys, or timeouts cannot interrupt it.
@@ -361,6 +740,9 @@ bool LightsExtension::writeMatrixFrame(const std::vector<int32_t>& frame489, int
     std::lock_guard<std::mutex> matrixLock((gMatrixControlMutex));
 
     if (isMatrixLightId(id)) {
+        if (mCameraCountdownActive) {
+            return ::ndk::ScopedAStatus::ok();
+        }
         if (id != MatrixConstants::LIGHT_ID_TOY_MIRROR && mToyMirrorActive) {
             return ::ndk::ScopedAStatus::ok();
         }

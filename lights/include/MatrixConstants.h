@@ -21,10 +21,22 @@ namespace light {
 namespace MatrixConstants {
 
 // Light IDs
+constexpr int32_t LIGHT_ID_CAMERA_FILLIN = 106;
 constexpr int32_t LIGHT_ID_TOY_MIRROR = 120;
 constexpr int32_t LIGHT_ID_MATRIX = 121;
 constexpr int32_t LIGHT_ID_MATRIX_ALT = 115;
 constexpr int32_t LIGHT_ID_APP_MATRIX = 123;
+
+// NTCamera LIGHT_ID_CAMERA_FILLIN (106) color command codes
+constexpr uint32_t CAM_CMD_COUNTDOWN_OFF = 0x03;
+constexpr uint32_t CAM_CMD_COUNTDOWN_ON = 0x07;
+constexpr uint32_t CAM_CMD_FILLIN_OFF = 0x0a;
+constexpr uint32_t CAM_CMD_FILLIN_ON = 0x0b;
+constexpr uint32_t CAM_CMD_HAL_3S_OFF = 0x0e;
+constexpr uint32_t CAM_CMD_HAL_3S_ON = 0x0f;
+constexpr uint32_t CAM_CMD_HAL_10S_OFF = 0x2a;
+constexpr uint32_t CAM_CMD_HAL_10S_ON = 0x2b;
+constexpr uint32_t CAM_CMD_SHUTTER_CSV = 0x2f;
 
 // Matrix geometry
 constexpr int32_t MATRIX_GRID_SIZE = 25;

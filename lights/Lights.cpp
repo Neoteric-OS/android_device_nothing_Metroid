@@ -7,6 +7,7 @@
 #define LOG_TAG "android.hardware.lights-service.nothing"
 
 #include "Lights.h"
+#include "LightsExtension.h"
 #include "MatrixConstants.h"
 #include "ColorUtils.h"
 #include "SysfsOps.h"
@@ -37,6 +38,13 @@ Lights::Lights() {
     mLights.push_back({.id = LIGHT_ID_GLYPH_APP_MATRIX, .ordinal = 2, .type = static_cast<LightType>(8)});
     mLights.push_back({.id = LIGHT_ID_VIDEO, .ordinal = 3, .type = static_cast<LightType>(8)});
     mLights.push_back({.id = LIGHT_ID_TOY_MIRROR, .ordinal = 4, .type = static_cast<LightType>(8)});
+    mLights.push_back({.id = LIGHT_ID_CAMERA_FILLIN, .ordinal = 5, .type = static_cast<LightType>(8)});
+}
+
+void Lights::setLightsExtension(
+        std::shared_ptr<::aidl::vendor::hardware::light::LightsExtension> ext) {
+    std::lock_guard<std::mutex> lock(mLock);
+    mLightsExtension = std::move(ext);
 }
 
 Lights::~Lights() {
@@ -103,6 +111,18 @@ void Lights::videoBlinkLoop() {
 ::ndk::ScopedAStatus Lights::setLightState(int32_t id, const HwLightState& state) {
     if (id == LIGHT_ID_VIDEO) {
         setVideoLightState(state.color != 0);
+        return ::ndk::ScopedAStatus::ok();
+    }
+
+    if (id == LIGHT_ID_CAMERA_FILLIN) {
+        std::shared_ptr<::aidl::vendor::hardware::light::LightsExtension> ext;
+        {
+            std::lock_guard<std::mutex> lock(mLock);
+            ext = mLightsExtension;
+        }
+        if (ext != nullptr) {
+            ext->setCameraFillInCommand(static_cast<uint32_t>(state.color));
+        }
         return ::ndk::ScopedAStatus::ok();
     }
 

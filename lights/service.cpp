@@ -23,6 +23,7 @@ int main(int argc, char* argv[]) {
 
     std::shared_ptr<Lights> lights = ndk::SharedRefBase::make<Lights>();
     std::shared_ptr<LightsExtension> lightsExt = ndk::SharedRefBase::make<LightsExtension>();
+    lights->setLightsExtension(lightsExt);
 
     // Hold strong SpAIBinder references to ensure the target binder instances persist
     ::ndk::SpAIBinder lightBinder = lights->asBinder();
