@@ -770,6 +770,7 @@ vendor/lib64/vendor.qti.hardware.camera.offlinecamera-service-impl.so;DISABLE_DE
 
 # Camera configs
 vendor/etc/camera/Arabicfont/NotoNaskhArabic.ttf
+vendor/etc/camera/CameraHWConfiguration.config
 vendor/etc/camera/Metroid_smoothzoom_config.json
 vendor/etc/camera/Ndotfont/Ndot-55.otf
 vendor/etc/camera/Robotofont/Roboto-55.ttf
