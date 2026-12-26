@@ -20,9 +20,26 @@
 #include <log/log.h>
 #include <utils/SystemClock.h>
 
+#include <cerrno>
 #include <cmath>
 
 namespace {
+
+static void drainPollFd(int fd) {
+    if (fd < 0) {
+        return;
+    }
+
+    char buffer[512];
+    if (lseek(fd, 0, SEEK_SET) < 0) {
+        ALOGE("failed to seek poll fd: %d", errno);
+        return;
+    }
+
+    if (read(fd, buffer, sizeof(buffer)) < 0) {
+        ALOGE("failed to drain poll fd: %d", errno);
+    }
+}
 
 static bool readTapState(int fd, int& screenX, int& screenY) {
     char buffer[512];
@@ -365,7 +382,8 @@ void UdfpsSensor::interruptPoll() {
 SingleTapSensor::SingleTapSensor(int32_t sensorHandle, ISensorsEventCallback* callback)
     : OneShotSensor(sensorHandle, callback),
       mScreenX(0),
-      mScreenY(0) {
+      mScreenY(0),
+      mActivationSeq(0) {
     mSensorInfo.name = "Single Tap Sensor";
     mSensorInfo.type =
             static_cast<SensorType>(static_cast<int32_t>(SensorType::DEVICE_PRIVATE_BASE) + 2);
@@ -382,11 +400,15 @@ SingleTapSensor::SingleTapSensor(int32_t sensorHandle, ISensorsEventCallback* ca
         mWaitPipeFd[0] = -1;
         mWaitPipeFd[1] = -1;
         ALOGE("failed to open wait pipe: %d", rc);
+    } else {
+        fcntl(mWaitPipeFd[0], F_SETFL, O_NONBLOCK);
     }
 
     mPollFd = open("/sys/devices/platform/soc/ac0000.qcom,qupv3_1_geni_se/a90000.spi/spi_master/spi4/spi4.0/fts_gesture_single_tap_pressed", O_RDONLY);
     if (mPollFd < 0) {
         ALOGE("failed to open poll fd: %d", mPollFd);
+    } else {
+        drainPollFd(mPollFd);
     }
 
     if (mWaitPipeFd[0] < 0 || mWaitPipeFd[1] < 0 || mPollFd < 0) {
@@ -406,7 +428,13 @@ SingleTapSensor::SingleTapSensor(int32_t sensorHandle, ISensorsEventCallback* ca
 }
 
 SingleTapSensor::~SingleTapSensor() {
+    {
+        std::lock_guard<std::mutex> lock(mRunMutex);
+        mStopThread = true;
+        mIsEnabled = false;
+    }
     interruptPoll();
+    mWaitCV.notify_all();
 }
 
 void SingleTapSensor::activate(bool enable) {
@@ -415,14 +443,30 @@ void SingleTapSensor::activate(bool enable) {
     if (mIsEnabled != enable) {
         mIsEnabled = enable;
 
-        interruptPoll();
+        if (enable) {
+            drainPollFd(mPollFd);
+            ++mActivationSeq;
+        } else {
+            interruptPoll();
+        }
         mWaitCV.notify_all();
     }
 }
 
 void SingleTapSensor::setOperationMode(OperationMode mode) {
-    Sensor::setOperationMode(mode);
-    interruptPoll();
+    std::lock_guard<std::mutex> lock(mRunMutex);
+
+    if (mMode != mode) {
+        mMode = mode;
+
+        if (mIsEnabled && mMode == OperationMode::NORMAL) {
+            drainPollFd(mPollFd);
+            ++mActivationSeq;
+        } else {
+            interruptPoll();
+        }
+        mWaitCV.notify_all();
+    }
 }
 
 void SingleTapSensor::run() {
@@ -434,23 +478,36 @@ void SingleTapSensor::run() {
                 return ((mIsEnabled && mMode == OperationMode::NORMAL) || mStopThread);
             });
         } else {
+            uint64_t activationSeq = mActivationSeq;
+
             // Cannot hold lock while polling.
             runLock.unlock();
             int rc = poll(mPolls, 2, -1);
             runLock.lock();
 
             if (rc < 0) {
-                ALOGE("failed to poll: %d", rc);
+                if (errno == EINTR) {
+                    continue;
+                }
+                ALOGE("failed to poll: %d", errno);
                 mStopThread = true;
                 continue;
             }
 
-            if (mPolls[1].revents == mPolls[1].events && readTapState(mPollFd, mScreenX, mScreenY)) {
+            if (mPolls[0].revents & POLLIN) {
+                char buf[16];
+                while (read(mWaitPipeFd[0], buf, sizeof(buf)) > 0) {
+                }
+            }
+
+            if (!mIsEnabled || mStopThread || mMode == OperationMode::DATA_INJECTION ||
+                activationSeq != mActivationSeq) {
+                continue;
+            }
+
+            if ((mPolls[1].revents & POLLPRI) && readTapState(mPollFd, mScreenX, mScreenY)) {
                 mIsEnabled = false;
                 mCallback->postEvents(readEvents(), isWakeUpSensor());
-            } else if (mPolls[0].revents == mPolls[0].events) {
-                char buf;
-                read(mWaitPipeFd[0], &buf, sizeof(buf));
             }
         }
     }

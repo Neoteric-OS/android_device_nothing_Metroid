@@ -135,6 +135,7 @@ class SingleTapSensor : public OneShotSensor {
 
     int mScreenX;
     int mScreenY;
+    uint64_t mActivationSeq;
 };
 
 }  // namespace implementation
