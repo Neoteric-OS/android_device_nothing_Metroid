@@ -11,6 +11,7 @@ import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.SearchManager
+import android.app.StatusBarManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
@@ -270,23 +271,94 @@ class ActionExecutor(private val context: Context) {
     }
 
     private fun launchCamera() {
-        wakeUpIfNeeded()
-        val isLocked = keyguardManager?.isKeyguardLocked == true
-        var intent = if (isLocked) {
-            Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
-        } else {
-            Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
+        if (launchCameraViaStatusBar()) {
+            return
         }
-        if (isLocked && context.packageManager.resolveActivity(intent, PackageManager.ResolveInfoFlags.of(0L)) == null) {
+        launchCameraFallback()
+    }
+
+    private fun launchCameraViaStatusBar(): Boolean {
+        return try {
+            val statusBarInternalClass = Class.forName(
+                "com.android.server.statusbar.StatusBarManagerInternal"
+            )
+            val localServicesClass = Class.forName("com.android.server.LocalServices")
+            val getServiceMethod = localServicesClass.getMethod("getService", Class::class.java)
+            val statusBarInternal = getServiceMethod.invoke(null, statusBarInternalClass)
+                ?: return false
+
+            powerManager?.let { pm ->
+                if (!pm.isInteractive) {
+                    val wakeLock = pm.newWakeLock(
+                        PowerManager.PARTIAL_WAKE_LOCK,
+                        "${Constants.TAG}:CameraLaunchWakeLock"
+                    )
+                    wakeLock.acquire(500L)
+                }
+            }
+
+            val onCameraLaunchMethod = statusBarInternalClass.getMethod(
+                "onCameraLaunchGestureDetected",
+                Int::class.javaPrimitiveType
+            )
+            onCameraLaunchMethod.invoke(
+                statusBarInternal,
+                StatusBarManager.CAMERA_LAUNCH_SOURCE_POWER_DOUBLE_TAP
+            )
+            true
+        } catch (e: Exception) {
+            Log.w(
+                Constants.TAG,
+                "Failed to launch camera via StatusBarManagerInternal, falling back",
+                e
+            )
+            false
+        }
+    }
+
+    private fun launchCameraFallback() {
+        wakeUpIfNeeded()
+        val isSecureLocked = keyguardManager?.isKeyguardLocked == true &&
+            keyguardManager.isKeyguardSecure
+        val action = if (isSecureLocked) {
+            MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE
+        } else {
+            MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA
+        }
+        val intentFlags = if (isSecureLocked) {
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
+        } else {
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        var intent = Intent(action).apply {
+            flags = intentFlags
+            putExtra(
+                "com.android.systemui.camera_launch_source",
+                StatusBarManager.CAMERA_LAUNCH_SOURCE_POWER_DOUBLE_TAP
+            )
+        }
+        val userId = ActivityManager.getCurrentUser()
+        if (isSecureLocked && context.packageManager.resolveActivityAsUser(
+                intent,
+                PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()),
+                userId
+            ) == null
+        ) {
             intent = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
         }
-        startActivitySafely(intent)
+        val options = ActivityOptions.makeBasic().apply {
+            setDisallowEnterPictureInPictureWhileLaunching(true)
+            setLaunchDisplayId(Display.DEFAULT_DISPLAY)
+            setRotationAnimationHint(WindowManager.LayoutParams.ROTATION_ANIMATION_SEAMLESS)
+        }.toBundle()
+        try {
+            context.startActivityAsUser(intent, options, UserHandle.of(userId))
+        } catch (e: Exception) {
+            Log.w(Constants.TAG, "Failed to start camera activity with options, retrying safely", e)
+            startActivitySafely(intent)
+        }
     }
 
     private fun takeScreenshot() {
