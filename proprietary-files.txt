@@ -1,4 +1,4 @@
-# All unpinned blobs below are extracted from Metroid_C5.0-260924-2115
+# All unpinned blobs below are extracted from Metroid_C5.0-261127-1550
 
 # ACDB
 vendor/etc/acdbdata/ffv_models/ffv__5.0.2_0.1__eai_4.8_enpu_v5.pmd
@@ -1580,7 +1580,7 @@ vendor/etc/init/init.ntf.rc
 vendor/bin/hw/vendor.noth.hardware.camera-service
 vendor/etc/init/vendor.noth.hardware.camera-service.rc
 vendor/etc/vintf/manifest/com.nothing.camera.postproc-impl.xml
-vendor/etc/vintf/manifest/vendor.noth.hardware.camera-service.xml
+vendor/etc/vintf/manifest/vendor.noth.hardware.camera-service-v1.xml
 
 # Nothing Camera Libraries
 vendor/lib64/com.nothing.camera.postproc-V1-ndk_platform.so
@@ -1603,6 +1603,7 @@ vendor/lib64/libntcamultrahdr.so
 vendor/lib64/libntcamyuv.so
 vendor/lib64/libntofflinepostproc.so
 vendor/lib64/vendor.noth.hardware.camera-V1-ndk.so
+vendor/lib64/vendor.noth.hardware.camera-V2-ndk.so
 vendor/lib64/vendor.noth.hardware.camera-service-impl.so
 
 # Nothing Camera Arcsoft Libraries
@@ -2162,7 +2163,6 @@ vendor/lib64/hw/libEseUtils.so
 vendor/lib64/libGPMTEEC_vendor.so
 vendor/lib64/libGPQeSE.so
 vendor/lib64/libGPTEE_vendor.so
-vendor/lib64/libesesbprovision.so
 vendor/lib64/libjc_weaver_transport.so
 
 # Sensors
@@ -2452,7 +2452,7 @@ vendor/firmware/vpu35_4v.mbn
 vendor/firmware/vpu35_4v_unsigned.mbn
 
 # Widevine DRM
-vendor/apex/com.google.android.widevine-12498615.apex
+vendor/apex/com.google.android.widevine-16195788.apex
 vendor/etc/vintf/manifest/android.hardware.drm-service.xml
 
 # WiFi
