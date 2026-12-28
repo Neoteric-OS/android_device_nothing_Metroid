@@ -1,5 +1,6 @@
 # Camera
 persist.vendor.camera.privapp.list=org.codeaurora.snapcam,com.nothing.camera
+ro.camera.default_app_social_media_parity_enabled=true
 ro.camera.notify_nfc=1
 ro.product.brand_device_name=Nothing Phone (3)
 vendor.camera.aux.packagelist=org.lineageos.aperture,org.codeaurora.snapcam,com.nothing.camera

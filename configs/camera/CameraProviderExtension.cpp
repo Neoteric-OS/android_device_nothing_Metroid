@@ -4,7 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #include "CameraProviderExtension.h"
+#include <algorithm>
+#include <array>
 #include <fstream>
+#include <string_view>
 #define TORCH_BRIGHTNESS "brightness"
 #define TOGGLE_SWITCH "/sys/devices/platform/soc/c42d000.qcom,spmi/spmi-0/0-01/c42d000.qcom,spmi:qcom,pmxr2230@1:qcom,flash_led@ee00/leds/led:switch_0/brightness"
 #define TOGGLE_SWITCH_TRIGGER "/sys/devices/platform/soc/c42d000.qcom,spmi/spmi-0/0-01/c42d000.qcom,spmi:qcom,pmxr2230@1:qcom,flash_led@ee00/leds/led:switch_0/trigger"
@@ -85,4 +88,32 @@ void setTorchStrengthLevelExt(int32_t torchStrength, bool enabled) {
 void setTorchModeExt(bool enabled) {
     int32_t strength = getTorchDefaultStrengthLevelExt();
     setTorchStrengthLevelExt(enabled ? strength : 0, enabled);
+}
+
+std::string remapCameraIdExt(const std::string& cameraId,
+                             const std::string& clientPackageName) {
+    if (cameraId != "0" || clientPackageName.empty() || clientPackageName == "<unknown>") {
+        return cameraId;
+    }
+
+    static constexpr std::array<std::string_view, 9> kExcludedPackages = {
+            "com.nothing.camera",
+            "org.lineageos.aperture",
+            "org.codeaurora.snapcam",
+            "android.camera.cts",
+            "com.google.android.as",
+            "com.android.cts.verifier",
+            "android.app.appops.cts",
+            "com.google.android.apps.cameralite",
+            "media.camera",
+    };
+
+    if (std::find(kExcludedPackages.begin(), kExcludedPackages.end(), clientPackageName) !=
+        kExcludedPackages.end()) {
+        return cameraId;
+    }
+
+    // Remap rear camera 0 to logical multi-camera 4 (Wide + Ultrawide + Telephoto SAT)
+    // so third-party apps (e.g. Snapchat, Instagram, WhatsApp) can use all rear lenses.
+    return "4";
 }
