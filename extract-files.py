@@ -4,6 +4,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+import re
+
 from extract_utils.fixups_blob import (
     blob_fixup,
     blob_fixups_user_type,
@@ -21,6 +23,31 @@ namespace_imports = [
     'device/nothing/Metroid',
     'hardware/qcom-caf/sm8750',
 ]
+
+
+def st54l_conf_to_bin(ctx, file, file_path, *args, **kwargs):
+    with open(file_path, 'rb') as f:
+        text = f.read().decode('utf-8', errors='ignore')
+
+    crc_match = re.search(r'REM\s+Script\s+CRC\s+is\s+([0-9A-Fa-f]{4})', text)
+    if not crc_match:
+        raise ValueError(f'Script CRC not found in {file_path}')
+
+    out = bytearray(bytes.fromhex(crc_match.group(1)))
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith('NCI_SEND_PROP,'):
+            parts = s.split(',', 3)
+            if parts[1].strip().upper() != '0F' or parts[2].strip().upper() != '02':
+                raise ValueError(f'Unexpected NCI_SEND_PROP header in {file_path}: {s}')
+            payload = bytes.fromhex(parts[3].replace(' ', ''))
+            if len(payload) > 0xFF:
+                raise ValueError(f'NCI_SEND_PROP payload too long ({len(payload)} bytes)')
+            out.extend((0x2F, 0x02, len(payload)))
+            out.extend(payload)
+
+    with open(file_path, 'wb') as f:
+        f.write(out)
 
 blob_fixups: blob_fixups_user_type = {
     'vendor/bin/init.kernel.post_boot-memory.sh': blob_fixup()
@@ -157,6 +184,13 @@ blob_fixups: blob_fixups_user_type = {
         .add_needed('libofflineproc_shim.so'),
     'vendor/etc/init/vendor.noth.hardware.camera-service.rc': blob_fixup()
         .regex_replace(r'\bNtCamAlgoCapacity\b', 'CameraServiceCapacity'),
+    (
+        'vendor/etc/libnfc-hal-st.conf',
+        'vendor/etc/libnfc-hal-st-JPN.conf',
+    ): blob_fixup()
+        .regex_replace(r'st54l_(?:felica_)?conf\.txt', 'st54l_conf.bin'),
+    'vendor/firmware/st54l_conf.bin': blob_fixup()
+        .call(st54l_conf_to_bin, need_tmp_dir=False),
     'vendor/lib64/libntcamskia.so': blob_fixup()
         .add_needed('libnativewindow.so'),
 }  # fmt: skip

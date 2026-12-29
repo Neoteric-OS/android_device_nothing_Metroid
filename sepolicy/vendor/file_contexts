@@ -51,3 +51,6 @@
 
 # Charging control
 /vendor/bin/nt-charging-control										u:object_r:nt_chg_exec:s0
+
+# NFC
+/vendor/bin/hw/android\.hardware\.nfc2-service\.st                 u:object_r:hal_nfc_default_exec:s0

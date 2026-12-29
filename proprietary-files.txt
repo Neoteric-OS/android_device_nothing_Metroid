@@ -1817,8 +1817,11 @@ vendor/lib64/libQnnHtpV73Stub.so
 vendor/lib64/libQnnSystem.so
 
 # NFC
-vendor/etc/libnfc-hal-st-felica.conf
+vendor/etc/libnfc-hal-st-felica.conf:vendor/etc/libnfc-hal-st-JPN.conf
 vendor/etc/libnfc-hal-st.conf
+vendor/etc/libnfc-nci-felica.conf:vendor/etc/libnfc-nci-JPN.conf
+vendor/etc/libnfc-nci.conf
+vendor/etc/st54l_conf.txt:vendor/firmware/st54l_conf.bin
 vendor/firmware/st54l_felica_fw.bin
 vendor/firmware/st54l_fw.bin
 
