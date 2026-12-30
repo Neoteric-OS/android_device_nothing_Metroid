@@ -21,6 +21,9 @@ PRODUCT_BRAND := Nothing
 PRODUCT_MODEL := A024
 PRODUCT_MANUFACTURER := Nothing
 
+PRODUCT_COPY_FILES += \
+    device/nothing/Metroid/configs/etc/com.nothing.feature.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/com.nothing.feature.xml
+
 # Declare updates support
 IS_OFFICIAL := true
 
