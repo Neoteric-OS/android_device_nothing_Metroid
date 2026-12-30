@@ -265,3 +265,4 @@ WIFI_HIDL_FEATURE_AWARE := true
 
 # Include the proprietary files BoardConfig.
 include vendor/nothing/Metroid/BoardConfigVendor.mk
+include vendor/dolby/BoardConfigVendor.mk

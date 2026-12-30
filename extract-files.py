@@ -115,6 +115,11 @@ blob_fixups: blob_fixups_user_type = {
             r'(service\s+vendor\.dpmd\s+/vendor/bin/vendor\.dpmd\s*\n)(?!\s*user root\b)',
             r'\1    user root\n',
         ),
+    'vendor/etc/media_codecs_tuna_v0.xml': blob_fixup()
+        .regex_replace(
+            r'(<Include href="media_codecs_c2_audio\.xml" />\n)(?!\s*<Include href="media_codecs_dolby_audio\.xml" />)',
+            r'\1    <Include href="media_codecs_dolby_audio.xml" />\n',
+        ),
     'vendor/etc/seccomp_policy/c2audio.vendor.ext-arm64.policy': blob_fixup()
         .add_line_if_missing('setsockopt: 1')
         .add_line_if_missing('lseek: 1'),

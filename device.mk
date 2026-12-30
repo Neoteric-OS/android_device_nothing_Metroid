@@ -73,6 +73,7 @@ PRODUCT_PACKAGES += \
     libtinyalsav2.vendor
 
 PRODUCT_COPY_FILES += \
+    $(DEVICE_PATH)/configs/audio/audio_effects_config.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio/sku_tuna/audio_effects_config.xml \
     $(DEVICE_PATH)/configs/audio/audio_policy_volumes.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio/sku_tuna_qssi/audio_policy_volumes.xml
 
 # Bluetooth
@@ -180,6 +181,9 @@ PRODUCT_PACKAGES += \
     vendor.qti.hardware.display.config-V13-ndk.vendor \
     vendor.qti.hardware.display.demura-V1-ndk.vendor \
     vendor.qti.hardware.display.postproc-V1-ndk.vendor
+
+# Dolby
+$(call inherit-product, vendor/dolby/dolby.mk)
 
 # DRM
 PRODUCT_PACKAGES += \

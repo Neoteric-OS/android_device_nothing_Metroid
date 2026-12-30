@@ -82,5 +82,11 @@
         "repository":   "android_packages_apps_EuiccPolicy",
         "target_path":  "packages/apps/EuiccPolicy",
         "revision":     "lineage-24.0"
+    },
+    {
+        "remote":       "neoteric",
+        "repository":   "android_vendor_dolby",
+        "target_path":  "vendor/dolby",
+        "revision":     "cnb"
     }
 ]
